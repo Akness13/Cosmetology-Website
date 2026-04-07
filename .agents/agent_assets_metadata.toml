@@ -1,0 +1,68 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "gY75wBigfc2RHEhw9XOmC"
+uri = "file://artifacts/cosmo-clinic/public/hero-clinic.png"
+type = "image"
+title = "Clinic hero image"
+
+[[generated]]
+id = "kWhnoKFbCFkDxXvPRYKnc"
+uri = "file://artifacts/cosmo-clinic/public/doctor-profile.png"
+type = "image"
+title = "Doctor profile portrait"
+
+[[generated]]
+id = "KGTEv2MqDmYq4oS1OY7P5"
+uri = "file://artifacts/cosmo-clinic/public/before-lips.png"
+type = "image"
+title = "Before botox lips"
+
+[[generated]]
+id = "RSDgliwnPmvLHqo28Rqgy"
+uri = "file://artifacts/cosmo-clinic/public/after-lips.png"
+type = "image"
+title = "After botox lips"
+
+[[generated]]
+id = "qOmFzs4d9xjkQAXFLPvvP"
+uri = "file://artifacts/cosmo-clinic/public/clinic-interior.png"
+type = "image"
+title = "Clinic interior detail"
+
+[[generated]]
+id = "mHUHB-UoOMi9HO29PY7w1"
+uri = "file://artifacts/cosmo-clinic/public/before-wrinkles.png"
+type = "image"
+title = "Before botox wrinkles"
+
+[[generated]]
+id = "JBHdTTGRC7NZTGdx1J1JB"
+uri = "file://artifacts/cosmo-clinic/public/after-wrinkles.png"
+type = "image"
+title = "After botox wrinkles"
+
+[[generated]]
+id = "59LIJXOPU6txnRD61EvGv"
+uri = "file://artifacts/cosmo-clinic/public/before-skin.png"
+type = "image"
+title = "Before laser skin"
+
+[[generated]]
+id = "zmZWaNDCuM9oT0oMqR9f_"
+uri = "file://artifacts/cosmo-clinic/public/after-skin.png"
+type = "image"
+title = "After laser skin"
+
+[[generated]]
+id = "LH0kHTuQqWOPsdzxlW4Xr"
+uri = "file://artifacts/cosmo-clinic/public/before-jawline.png"
+type = "image"
+title = "Before filler jawline"
+
+[[generated]]
+id = "GgaHpGEwQj0C8SE8NJIql"
+uri = "file://artifacts/cosmo-clinic/public/after-jawline.png"
+type = "image"
+title = "After filler jawline"

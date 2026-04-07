@@ -25,3 +25,42 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+
+## Artifacts
+
+### cosmo-clinic (Aesthetic Medicine Clinic)
+
+A premium multi-page cosmetology clinic website with luxury design.
+
+- **Preview path**: `/`
+- **Tech**: React + Vite + Tailwind CSS + Framer Motion
+- **Features**:
+  - 6 pages: Home, Services, About, Gallery, Pricing, Contact
+  - Bilingual: Russian (RU) and Romanian (RO) with language switcher
+  - Before/after comparison gallery with draggable slider
+  - Appointment booking form (saves to PostgreSQL via API)
+  - Glassmorphism sticky header
+  - Scroll-triggered animations (framer-motion)
+  - Mobile-first responsive design
+- **Key files**:
+  - `artifacts/cosmo-clinic/src/locales/ru.json` — Russian translations
+  - `artifacts/cosmo-clinic/src/locales/ro.json` — Romanian translations
+  - `artifacts/cosmo-clinic/src/contexts/LanguageContext.tsx` — language state
+  - `artifacts/cosmo-clinic/src/hooks/useTranslation.ts` — i18n hook
+  - `artifacts/cosmo-clinic/src/components/BookingForm.tsx` — booking form
+  - `artifacts/cosmo-clinic/src/pages/` — all page components
+  - `artifacts/cosmo-clinic/src/assets/` — generated images
+
+### api-server (API Server)
+
+Express 5 backend serving the REST API at `/api`.
+
+- **Endpoints**:
+  - `GET /api/healthz` — health check
+  - `GET /api/appointments` — list appointments
+  - `POST /api/appointments` — create appointment booking
+  - `GET /api/appointments/:id` — get single appointment
+
+### Database Schema
+
+- **appointments** table: id, name, phone, email, service, preferredDate, message, status, createdAt

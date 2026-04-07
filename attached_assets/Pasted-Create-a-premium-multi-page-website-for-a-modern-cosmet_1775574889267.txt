@@ -1,0 +1,106 @@
+Create a premium, multi-page website for a modern cosmetology clinic (aesthetic medicine). The website must look like a high-end WordPress agency project and be production-ready.
+
+TECH STACK:
+
+* Next.js (App Router)
+* TypeScript
+* Tailwind CSS
+* Fully compatible with Vercel deployment
+* Use clean folder structure and reusable components
+
+MULTI-LANGUAGE:
+
+* Add i18n support for 2 languages: Russian (RU) and Romanian (RO)
+* Create a language switcher (RU / RO toggle in header)
+* All content must be translated (not placeholders)
+* Store translations in JSON files (e.g. /locales/ru.json, /locales/ro.json)
+
+PAGES STRUCTURE:
+
+1. Home (/)
+2. Services (/services)
+3. About (/about)
+4. Gallery Before/After (/gallery)
+5. Pricing (/pricing)
+6. Contact (/contact)
+
+DESIGN & UI:
+
+* Premium, minimal, luxury aesthetic (similar to high-end WordPress sites)
+* Soft colors: white, beige, nude, light pink
+* Modern typography
+* Smooth animations and micro-interactions
+* Sticky header
+* Glassmorphism and soft shadows
+* Mobile-first responsive design
+
+HOME PAGE SECTIONS:
+
+* Hero with headline, subheadline, CTA
+* Services preview (cards)
+* Before/After slider
+* About clinic short intro
+* Testimonials (slider)
+* CTA block (Book appointment)
+
+SERVICES PAGE:
+
+* Grid with detailed services (Botox, fillers, laser, etc.)
+* Each service has description and price
+
+GALLERY PAGE:
+
+* Before/after comparison slider
+* High-quality layout
+
+ABOUT PAGE:
+
+* Doctor profile
+* Experience, certifications
+* Trust badges
+
+PRICING PAGE:
+
+* Clean pricing tables
+* Highlight popular services
+
+CONTACT PAGE:
+
+* Contact form (Name, Phone, Email, Service, Date, Message)
+* Google Maps embed
+* Contact info
+
+FUNCTIONALITY:
+
+* Working booking form
+* Save submissions to Supabase (appointments table)
+* Form validation
+* Success/error states
+* Smooth scrolling
+* Reusable UI components
+
+SEO:
+
+* Meta tags for each page
+* Clean URLs
+* Basic Open Graph support
+
+EXTRA:
+
+* Add “1000+ happy clients”
+* Add “Certified specialists”
+* Add icons (lucide-react)
+* Add loading states and transitions
+
+IMPORTANT:
+
+* The site must NOT look like a basic template
+* It must look like a $1000+ professional website
+* Code must be clean, modular, and scalable
+
+OUTPUT:
+
+* Full project structure
+* All pages implemented
+* Ready to run (npm install + npm run dev)
+* Ready to deploy on Vercel without errors

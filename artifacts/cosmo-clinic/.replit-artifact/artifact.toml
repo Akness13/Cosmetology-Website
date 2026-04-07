@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Aesthetic Medicine Clinic"
+version = "1.0.0"
+id = "artifacts/cosmo-clinic"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22479
+
+[services.development]
+run = "pnpm --filter @workspace/cosmo-clinic run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/cosmo-clinic", "run", "build" ]
+publicDir = "artifacts/cosmo-clinic/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22479"
+BASE_PATH = "/"

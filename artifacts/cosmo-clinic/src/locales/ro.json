@@ -1,0 +1,127 @@
+{
+  "common": {
+    "bookNow": "Programează-te",
+    "submit": "Trimite",
+    "loading": "Se încarcă...",
+    "success": "Succes",
+    "error": "Eroare",
+    "name": "Nume",
+    "phone": "Telefon",
+    "email": "Email",
+    "service": "Serviciu",
+    "preferredDate": "Data preferată",
+    "message": "Mesaj",
+    "selectService": "Selectează un serviciu",
+    "bookingSuccess": "Programarea ta a fost confirmată. Te vom contacta în curând.",
+    "bookingError": "Nu s-a putut crea programarea. Te rugăm să încerci mai târziu.",
+    "clinicName": "Estética",
+    "address": "Bulevardul Paris, 12, București",
+    "workingHours": "Luni-Dum: 10:00 - 21:00",
+    "phoneLabel": "+40 (700) 123-456"
+  },
+  "nav": {
+    "home": "Acasă",
+    "services": "Servicii",
+    "about": "Despre noi",
+    "gallery": "Galerie",
+    "pricing": "Prețuri",
+    "contact": "Contact"
+  },
+  "home": {
+    "heroTitle": "Arta frumuseții rafinate",
+    "heroSubtitle": "Descoperă-ți eleganța naturală într-un spațiu al luxului discret.",
+    "servicesPreviewTitle": "Direcțiile noastre",
+    "servicesPreviewDesc": "O abordare personalizată a esteticii faciale și corporale.",
+    "beforeAfterTitle": "Transformări",
+    "beforeAfterDesc": "Rezultate vizibile cu păstrarea individualității tale.",
+    "aboutIntroTitle": "Filosofia Estética",
+    "aboutIntroDesc": "Credem că adevărata frumusețe nu strigă. Ea șoptește. Clinica noastră este un loc unde tehnologia medicală avansată se întâlnește cu eleganța pariziană.",
+    "testimonialsTitle": "Recenzii",
+    "testimonialsDesc": "Ce spun oaspeții noștri."
+  },
+  "services": {
+    "title": "Serviciile Noastre",
+    "subtitle": "Proceduri premium pentru perfecțiunea ta.",
+    "items": [
+      {
+        "id": "botox",
+        "name": "Terapie botulinică",
+        "desc": "Netezirea ridurilor de expresie cu păstrarea mimicii naturale.",
+        "price": "de la 1.500 RON"
+      },
+      {
+        "id": "fillers",
+        "name": "Contur facial",
+        "desc": "Refacerea volumelor și armonizarea trăsăturilor faciale cu fillere.",
+        "price": "de la 2.500 RON"
+      },
+      {
+        "id": "laser",
+        "name": "Întinerire laser",
+        "desc": "Îmbunătățirea texturii pielii, reducerea porilor și un ton uniform.",
+        "price": "de la 2.000 RON"
+      },
+      {
+        "id": "mesotherapy",
+        "name": "Mezoterapie",
+        "desc": "Hrănire profundă a pielii cu cocktailuri de vitamine.",
+        "price": "de la 1.200 RON"
+      },
+      {
+        "id": "biorevitalization",
+        "name": "Biorevitalizare",
+        "desc": "Hidratare și restabilirea elasticității cu acid hialuronic.",
+        "price": "de la 1.800 RON"
+      },
+      {
+        "id": "prp",
+        "name": "Terapie PRP",
+        "desc": "Întinerire celulară folosind propria plasmă.",
+        "price": "de la 2.200 RON"
+      },
+      {
+        "id": "peels",
+        "name": "Peelinguri chimice",
+        "desc": "Reînnoirea pielii și strălucire din interior.",
+        "price": "de la 800 RON"
+      },
+      {
+        "id": "lashes",
+        "name": "Extensii gene",
+        "desc": "Gene fără greutate pentru o privire expresivă.",
+        "price": "de la 500 RON"
+      }
+    ]
+  },
+  "about": {
+    "title": "Dr. Elena Morozova",
+    "subtitle": "Fondator și medic principal al clinicii „Estética”",
+    "content": "Cu peste 12 ani de experiență în medicina estetică, dr. Morozova creează rezultate care arată absolut natural. Abordarea ei se bazează pe o înțelegere profundă a anatomiei și un gust impecabil.",
+    "badges": {
+      "experience": "12+ ani de experiență",
+      "clients": "1000+ clienți fericiți",
+      "certified": "Specialist certificat"
+    }
+  },
+  "gallery": {
+    "title": "Înainte și După",
+    "subtitle": "Rezultatele reale ale pacienților noștri. Glisează pentru a vedea diferența.",
+    "before": "Înainte",
+    "after": "După"
+  },
+  "pricing": {
+    "title": "Costul serviciilor",
+    "subtitle": "Prețuri transparente pentru toate procedurile.",
+    "popular": "Popular",
+    "categories": {
+      "injections": "Cosmetologie injectabilă",
+      "hardware": "Cosmetologie hardware",
+      "aesthetic": "Cosmetologie estetică"
+    }
+  },
+  "contact": {
+    "title": "Contactează-ne",
+    "subtitle": "Lasă o cerere și administratorul nostru va găsi o oră convenabilă.",
+    "formTitle": "Programare"
+  }
+}
