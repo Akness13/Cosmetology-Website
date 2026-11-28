@@ -59,7 +59,7 @@ def word_times(text, start, dur):
 def process(a):
     a = sosfilt(butter(2, 90, "hp", fs=SR, output="sos"), a)
     pres = sosfilt(butter(2, [2500, 6000], "bp", fs=SR, output="sos"), a)
-    a = a + 0.25 * pres
+    a = a + (0.06 if USED_CUSTOM else 0.25) * pres
     # мягкий компрессор по огибающей
     env = np.sqrt(np.convolve(a * a, np.ones(960) / 960, "same")) + 1e-6
     thr = 0.08
@@ -67,12 +67,14 @@ def process(a):
     a = a * gain
     return a / (np.abs(a).max() + 1e-9) * 0.89
 
+USED_CUSTOM = False
 t = cfg.get("lead_in", 0.3)
 clips, lines = [], []
 tmp = os.path.join(out, "_l.wav")
 for i, L in enumerate(cfg["lines"]):
     a = load_custom(i)
     if a is None: a = synth(L["text"], tmp)
+    else: USED_CUSTOM = True
     d = len(a) / SR
     lines.append({**L, "i": i, "start": round(t, 3), "end": round(t + d, 3),
                   "words": word_times(L["text"], t, d * 0.96)})
