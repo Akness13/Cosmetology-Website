@@ -1,0 +1,105 @@
+"""Синтез закадрового голоса и таймлайна серии.
+
+python3 tts.py <папка серии>
+  читает script.json, пишет build/voice.wav и build/timeline.json
+"""
+import json, os, re, subprocess, sys
+import numpy as np
+import soundfile as sf
+from scipy.signal import resample_poly, butter, sosfilt
+
+SR = 48000
+ep = sys.argv[1]
+cfg = json.load(open(os.path.join(ep, "script.json"), encoding="utf-8"))
+out = os.path.join(ep, "build"); os.makedirs(out, exist_ok=True)
+voice = cfg.get("voice", "arina")
+rate = str(cfg.get("rate", 94))
+
+VOWELS = set("аеёиоуыэюяАЕЁИОУЫЭЮЯ")
+
+def load_custom(i):
+    # своя запись реплики: voice/01.wav, voice/02.mp3 ... (нумерация с 01)
+    for ext in ("wav", "mp3", "m4a", "ogg", "flac"):
+        f = os.path.join(ep, "voice", f"{i + 1:02d}.{ext}")
+        if os.path.exists(f):
+            wav = os.path.join(out, "_c.wav")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f, "-ac", "1", "-ar", str(SR), wav], check=True)
+            a, _ = sf.read(wav, dtype="float32"); os.remove(wav)
+            idx = np.where(np.abs(a) > 0.01)[0]
+            return a[max(0, idx[0] - 480): idx[-1] + 2400]
+    return None
+
+def synth(text, path):
+    subprocess.run(["RHVoice-test", "-p", voice, "-q", "max", "-r", rate,
+                    "-R", "24000", "-o", path], input=text.encode(), check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    a, sr = sf.read(path, dtype="float32")
+    if a.ndim > 1: a = a.mean(1)
+    a = resample_poly(a, SR, sr).astype(np.float32)
+    # обрезка тишины по краям
+    env = np.abs(a) > 0.01
+    idx = np.where(env)[0]
+    a = a[max(0, idx[0] - 480): idx[-1] + 2400]
+    return a
+
+def word_times(text, start, dur):
+    words = text.split()
+    # вес слова: гласные (слоги) + небольшой бонус за длину и паузу после знаков
+    w = []
+    for x in words:
+        v = sum(c in VOWELS for c in x)
+        w.append(max(v, 1) + 0.15 * len(x) + (0.6 if re.search(r"[.,:!?]$", x) else 0))
+    w = np.array(w); w = w / w.sum() * dur
+    t = start; res = []
+    for x, d in zip(words, w):
+        res.append({"w": x, "t": round(t, 3)}); t += d
+    return res
+
+# простая обработка голоса: срез низа, лёгкая «presence», компрессия
+def process(a):
+    a = sosfilt(butter(2, 90, "hp", fs=SR, output="sos"), a)
+    pres = sosfilt(butter(2, [2500, 6000], "bp", fs=SR, output="sos"), a)
+    a = a + 0.25 * pres
+    # мягкий компрессор по огибающей
+    env = np.sqrt(np.convolve(a * a, np.ones(960) / 960, "same")) + 1e-6
+    thr = 0.08
+    gain = np.where(env > thr, (thr / env) ** 0.45, 1.0)
+    a = a * gain
+    return a / (np.abs(a).max() + 1e-9) * 0.89
+
+t = cfg.get("lead_in", 0.3)
+clips, lines = [], []
+tmp = os.path.join(out, "_l.wav")
+for i, L in enumerate(cfg["lines"]):
+    a = load_custom(i)
+    if a is None: a = synth(L["text"], tmp)
+    d = len(a) / SR
+    lines.append({**L, "i": i, "start": round(t, 3), "end": round(t + d, 3),
+                  "words": word_times(L["text"], t, d * 0.96)})
+    clips.append((t, a))
+    t += d + L.get("pause", 0.3)
+total = t + cfg.get("tail", 3.0)
+if os.path.exists(tmp): os.remove(tmp)
+
+track = np.zeros(int(total * SR) + SR, np.float32)
+for st, a in clips:
+    s = int(st * SR); track[s:s + len(a)] += a
+track = process(track)
+sf.write(os.path.join(out, "voice.wav"), track, SR)
+
+# сцены: время начала каждой сцены = начало её первой реплики
+scenes = []
+for L in lines:
+    if not scenes or scenes[-1]["name"] != L["scene"]:
+        scenes.append({"name": L["scene"], "start": L["start"]})
+for a, b in zip(scenes, scenes[1:]): a["end"] = b["start"]
+scenes[-1]["end"] = lines[-1]["end"] + 0.5
+# финальная карточка
+scenes.append({"name": "title", "start": scenes[-1]["end"], "end": total})
+
+json.dump({"title": cfg["title"], "episode": cfg["episode"], "duration": round(total, 3),
+           "lines": lines, "scenes": scenes},
+          open(os.path.join(out, "timeline.json"), "w", encoding="utf-8"),
+          ensure_ascii=False, indent=1)
+print(f"duration {total:.2f}s, lines {len(lines)}")
+for s in scenes: print(f"  {s['name']:8s} {s['start']:6.2f} – {s['end']:6.2f}")

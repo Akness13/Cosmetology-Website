@@ -1,0 +1,903 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Osw;src:url(fonts/oswald-cyrillic-600-normal.woff2) format('woff2');font-weight:600;unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Osw;src:url(fonts/oswald-latin-600-normal.woff2) format('woff2');font-weight:600}
+@font-face{font-family:Corm;src:url(fonts/cormorant-garamond-cyrillic-700-normal.woff2) format('woff2');font-weight:700}
+html,body{margin:0;background:#000}
+canvas{display:block}
+</style></head>
+<body><canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// ======================================================================
+//  «Маяк без лампы» — процедурный рендерер. render(t) детерминирован.
+// ======================================================================
+const W = 1080, H = 1920;
+const cv = document.getElementById('c');
+let ctx = cv.getContext('2d');
+let TL = null;
+
+// ---------- утилиты ----------
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, k) => a + (b - a) * k;
+const sstep = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+const easeOut = k => 1 - Math.pow(1 - clamp(k), 3);
+const easeInOut = k => { k = clamp(k); return k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const TAU = Math.PI * 2;
+function off(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+// палитра
+const C = {
+  night0: '#05080f', night1: '#0c1426', night2: '#1b2944',
+  sea0: '#060c17', sea1: '#0d1a2c',
+  rock: '#070a10', warm: '#ffd48a', warm2: '#ff9f43', hot: '#fff1c9',
+  scarf: '#e0572c', coat: '#2f4150', skin: '#c48a66', hair: '#15151d',
+  wrap: '#cdb99a', ghost: '#bfe6d6', red: '#d9502b'
+};
+
+// ---------- предрасчёт текстур ----------
+let GRAIN = [], CLOUDS, STONE, STARS;
+function prep() {
+  const r = rng(7);
+  for (let k = 0; k < 8; k++) {
+    const g = off(540, 960), gx = g.getContext('2d');
+    const im = gx.createImageData(540, 960);
+    for (let i = 0; i < im.data.length; i += 4) {
+      const v = 128 + (r() - .5) * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255;
+    }
+    gx.putImageData(im, 0, 0); GRAIN.push(g);
+  }
+  // облака: широкая полоса, двигается
+  CLOUDS = off(2400, 1100); const cx = CLOUDS.getContext('2d');
+  cx.filter = 'blur(28px)';
+  for (let i = 0; i < 70; i++) {
+    const x = r() * 2400, y = 120 + r() * 800, rw = 160 + r() * 360, rh = 40 + r() * 90;
+    cx.fillStyle = `rgba(${40 + r() * 30},${55 + r() * 30},${85 + r() * 30},${.25 + r() * .35})`;
+    cx.beginPath(); cx.ellipse(x, y, rw, rh, 0, 0, TAU); cx.fill();
+  }
+  // камень
+  STONE = off(1080, 1920); const sx = STONE.getContext('2d');
+  sx.fillStyle = '#2a2622'; sx.fillRect(0, 0, 1080, 1920);
+  let y = 0, row = 0;
+  while (y < 1920) {
+    const bh = 120 + r() * 60; let x = -r() * 200;
+    while (x < 1080) {
+      const bw = 200 + r() * 180, l = 30 + r() * 16;
+      sx.fillStyle = `hsl(28,${8 + r() * 6}%,${l * .55}%)`;
+      sx.fillRect(x + 4, y + 4, bw - 8, bh - 8);
+      for (let n = 0; n < 60; n++) { sx.fillStyle = `rgba(0,0,0,${r() * .25})`; sx.fillRect(x + r() * bw, y + r() * bh, 2 + r() * 14, 2 + r() * 6); }
+      for (let n = 0; n < 30; n++) { sx.fillStyle = `rgba(255,230,200,${r() * .06})`; sx.fillRect(x + r() * bw, y + r() * bh, 2 + r() * 10, 1 + r() * 3); }
+      x += bw;
+    }
+    y += bh; row++;
+  }
+  STARS = []; for (let i = 0; i < 160; i++) STARS.push([r() * W, r() * 1100, r() * 1.8 + .3, r() * TAU]);
+}
+
+// ---------- примитивы ----------
+function fillGrad(y0, y1, stops) {
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  stops.forEach(([o, c]) => g.addColorStop(o, c)); return g;
+}
+function sky(t, horizon, bright = 0) {
+  ctx.fillStyle = fillGrad(0, horizon, [[0, C.night0], [.6, C.night1], [1, C.night2]]);
+  ctx.fillRect(-200, -200, W + 400, horizon + 200);
+  for (const [x, y, s, ph] of STARS) {
+    if (y > horizon - 60) continue;
+    ctx.globalAlpha = .25 + .35 * (0.5 + 0.5 * Math.sin(t * 2 + ph));
+    ctx.fillStyle = '#cfe0ff'; ctx.fillRect(x, y, s, s);
+  }
+  ctx.globalAlpha = 1;
+  // облака
+  const ox = -((t * 18) % 1200);
+  ctx.globalAlpha = .9; ctx.drawImage(CLOUDS, ox, horizon - 1050); ctx.drawImage(CLOUDS, ox + 2400, horizon - 1050); ctx.globalAlpha = 1;
+  if (bright > 0) { ctx.fillStyle = `rgba(255,200,130,${bright * .12})`; ctx.fillRect(-200, -200, W + 400, horizon + 200); }
+}
+function moon(x, y, r) {
+  const g = ctx.createRadialGradient(x, y, r * .2, x, y, r * 5);
+  g.addColorStop(0, 'rgba(200,215,255,.35)'); g.addColorStop(1, 'rgba(200,215,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(x - r * 5, y - r * 5, r * 10, r * 10);
+  ctx.fillStyle = '#d9e2f2'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(150,165,190,.35)';
+  [[-.3, -.2, .25], [.25, .1, .18], [-.05, .4, .14]].forEach(([a, b, c]) => { ctx.beginPath(); ctx.arc(x + a * r, y + b * r, c * r, 0, TAU); ctx.fill(); });
+}
+function sea(t, horizon, lightX = null, lightK = 0) {
+  ctx.fillStyle = fillGrad(horizon, H, [[0, C.sea1], [1, C.sea0]]);
+  ctx.fillRect(-200, horizon, W + 400, H - horizon + 200);
+  // волны: ряды с перспективой
+  for (let i = 0; i < 46; i++) {
+    const k = i / 46, y = horizon + Math.pow(k, 1.9) * (H - horizon + 200);
+    const amp = 2 + k * 18, len = 60 + k * 260, sp = 0.6 + k * 1.4;
+    ctx.strokeStyle = `rgba(120,150,190,${.05 + k * .12})`; ctx.lineWidth = 1 + k * 3;
+    ctx.beginPath();
+    for (let x = -200; x <= W + 200; x += 20) {
+      const yy = y + Math.sin(x / len * TAU + t * sp + i * 1.7) * amp;
+      x === -200 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+  }
+  // световая дорожка
+  if (lightX !== null && lightK > 0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 40; i++) {
+      const k = i / 40, y = horizon + Math.pow(k, 1.7) * (H - horizon);
+      const w = 30 + k * 380, x = lightX + Math.sin(t * 2 + i) * 20 * k;
+      ctx.fillStyle = `rgba(255,205,130,${lightK * (.35 - k * .3)})`;
+      ctx.beginPath(); ctx.ellipse(x, y, w * (.4 + .6 * Math.abs(Math.sin(i * 3.1 + t))), 3 + k * 6, 0, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+function glow(x, y, r, color, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, color.replace('A', a)); g.addColorStop(1, color.replace('A', 0));
+  ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+// маяк: x — центр, y — основание, s — масштаб, lit 0..1
+function lighthouse(x, y, s, lit, t) {
+  const h = 640 * s, wb = 150 * s, wt = 92 * s, top = y - h;
+  // башня
+  ctx.fillStyle = '#141a26';
+  ctx.beginPath(); ctx.moveTo(x - wb / 2, y); ctx.lineTo(x - wt / 2, top); ctx.lineTo(x + wt / 2, top); ctx.lineTo(x + wb / 2, y); ctx.fill();
+  // полосы
+  for (let i = 0; i < 4; i++) {
+    const y0 = y - h * (i * .25 + .08), y1 = y0 - h * .1;
+    const w0 = lerp(wb, wt, (y - y0) / h), w1 = lerp(wb, wt, (y - y1) / h);
+    ctx.fillStyle = '#3a1c1c';
+    ctx.beginPath(); ctx.moveTo(x - w0 / 2, y0); ctx.lineTo(x - w1 / 2, y1); ctx.lineTo(x + w1 / 2, y1); ctx.lineTo(x + w0 / 2, y0); ctx.fill();
+  }
+  // тень справа
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  ctx.beginPath(); ctx.moveTo(x + wb * .1, y); ctx.lineTo(x + wt * .1, top); ctx.lineTo(x + wt / 2, top); ctx.lineTo(x + wb / 2, y); ctx.fill();
+  // галерея
+  ctx.fillStyle = '#0d1119'; ctx.fillRect(x - wt * .75, top - 10 * s, wt * 1.5, 14 * s);
+  ctx.strokeStyle = '#0d1119'; ctx.lineWidth = 2 * s;
+  for (let i = 0; i <= 8; i++) { const xx = x - wt * .75 + i * wt * 1.5 / 8; ctx.beginPath(); ctx.moveTo(xx, top - 10 * s); ctx.lineTo(xx, top - 34 * s); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(x - wt * .75, top - 34 * s); ctx.lineTo(x + wt * .75, top - 34 * s); ctx.stroke();
+  // фонарная комната
+  const lw = wt * .78, lh = 70 * s, ly = top - 10 * s - lh;
+  ctx.fillStyle = lit > 0 ? `rgb(${lerp(20, 255, lit)},${lerp(26, 226, lit)},${lerp(38, 170, lit)})` : '#141a26';
+  ctx.fillRect(x - lw / 2, ly, lw, lh);
+  ctx.strokeStyle = '#0d1119'; ctx.lineWidth = 3 * s;
+  for (let i = 0; i <= 4; i++) { const xx = x - lw / 2 + i * lw / 4; ctx.beginPath(); ctx.moveTo(xx, ly); ctx.lineTo(xx, ly + lh); ctx.stroke(); }
+  // купол
+  ctx.fillStyle = '#0d1119';
+  ctx.beginPath(); ctx.moveTo(x - lw * .62, ly); ctx.quadraticCurveTo(x, ly - 70 * s, x + lw * .62, ly); ctx.fill();
+  ctx.fillRect(x - 2 * s, ly - 70 * s, 4 * s, 30 * s);
+  return { lx: x, ly: ly + lh / 2 };
+}
+// вращающийся луч в общем плане (псевдо-3D)
+function beam(x, y, a, L, wid, k) {
+  if (k <= 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const c = Math.cos(a), toCam = Math.max(0, Math.sin(a));
+  for (const dir of [1, -1]) {
+    const cc = c * dir, len = L * Math.abs(cc) + 40;
+    const sgn = Math.sign(cc) || 1;
+    const g = ctx.createLinearGradient(x, y, x + sgn * len, y);
+    const al = k * (.5 + .5 * (dir === 1 ? toCam : 1 - toCam));
+    g.addColorStop(0, `rgba(255,225,160,${al * .9})`); g.addColorStop(1, 'rgba(255,225,160,0)');
+    ctx.fillStyle = g;
+    const spread = wid * (1 + (1 - Math.abs(cc)) * 2.5);
+    ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + sgn * len, y - spread); ctx.lineTo(x + sgn * len, y + spread); ctx.lineTo(x, y + 6); ctx.fill();
+  }
+  // вспышка, когда луч смотрит в камеру
+  const flash = Math.pow(Math.max(0, Math.sin(a)), 14) * k;
+  glow(x, y, 120 + flash * 500, 'rgba(255,230,170,A)', .5 * k + flash * .8);
+  ctx.restore();
+  return flash;
+}
+function rain(t, k = 1, seed = 3, ang = .18) {
+  const r = rng(seed); ctx.strokeStyle = `rgba(180,200,230,${.22 * k})`; ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < 220; i++) {
+    const x0 = r() * (W + 400) - 200, y0 = r() * H, v = 1400 + r() * 900, l = 30 + r() * 40;
+    const y = (y0 + t * v) % (H + 100) - 50, x = (x0 + (y0 + t * v) * ang) % (W + 400) - 200;
+    ctx.moveTo(x, y); ctx.lineTo(x + l * ang, y + l);
+  }
+  ctx.stroke();
+}
+function dust(t, cx, cy, rad, k, seed = 9) {
+  const r = rng(seed); ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 90; i++) {
+    const x = cx + (r() - .5) * rad * 2 + Math.sin(t * .7 + i) * 30, y = (cy - rad + ((r() * rad * 2 + t * (20 + r() * 40)) % (rad * 2)));
+    const s = 1 + r() * 3.5; ctx.fillStyle = `rgba(255,220,160,${k * (.25 + r() * .5)})`;
+    ctx.beginPath(); ctx.arc(x, y, s, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ---------- персонажи ----------
+// Девочка. x,y — стопы; s — масштаб (рост ≈ 200*s). view: 'side'|'back'. ph — фаза шага.
+let GB = null;
+function girl(x, y, s, view, ph, opt = {}) {
+  if (!GB) GB = off(W, H);
+  const main = ctx, g = GB.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(main.getTransform());
+  ctx = g;
+  try { girlDraw(x, y, s, view, ph, opt); } finally { ctx = main; }
+  main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.drawImage(GB, 0, 0); main.restore();
+}
+function girlDraw(x, y, s, view, ph, opt) {
+  const dir = opt.dir || 1, rim = opt.rim || 0, walk = opt.walk ?? 1, wind = opt.wind ?? 1, t = opt.t || 0;
+  ctx.save(); ctx.translate(x, y); ctx.scale(s * dir, s);
+  const sw = Math.sin(ph) * walk, bob = Math.abs(Math.cos(ph)) * 3 * walk;
+  ctx.translate(0, -bob);
+  const leg = (a, front) => {
+    ctx.save(); ctx.translate(view === 'side' ? 0 : (front ? 9 : -9), -86); ctx.rotate(view === 'side' ? a * .5 : 0);
+    ctx.fillStyle = front ? '#2b303c' : '#20242e'; ctx.fillRect(-7, 0, 14, 62);
+    ctx.fillStyle = front ? C.wrap : '#a8977c'; ctx.fillRect(-8, 50, 16, 34);
+    ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-8, 56 + i * 7); ctx.lineTo(8, 52 + i * 7); ctx.stroke(); }
+    ctx.fillStyle = '#5a4a3a'; ctx.beginPath(); ctx.ellipse(view === 'side' ? 4 : 0, 85, 11, 5, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  };
+  const arm = (a, front) => {
+    ctx.save(); ctx.translate(view === 'side' ? 0 : (front ? 24 : -24), -150); ctx.rotate(view === 'side' ? -a * .6 : (front ? -.08 : .08));
+    ctx.fillStyle = front ? '#3b5162' : '#2a3a47';
+    ctx.beginPath(); ctx.roundRect(-7, 0, 14, 56, 7); ctx.fill();
+    ctx.fillStyle = front ? C.wrap : '#a8977c'; ctx.beginPath(); ctx.roundRect(-6.5, 44, 13, 16, 5); ctx.fill();
+    ctx.restore();
+  };
+  leg(-sw, false); arm(-sw, false);
+  // пальто
+  ctx.fillStyle = C.coat;
+  ctx.beginPath(); ctx.moveTo(-22, -158); ctx.lineTo(22, -158); ctx.lineTo(30, -84); ctx.lineTo(-30, -84); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(view === 'side' ? 2 : 0, -158, 22, 74);
+  // пояс и сумка
+  ctx.fillStyle = '#4a3626'; ctx.fillRect(-28, -110, 56, 7);
+  ctx.fillStyle = '#6b4c31'; ctx.beginPath(); ctx.roundRect(view === 'side' ? -26 : 8, -108, 20, 18, 3); ctx.fill();
+  leg(sw, true);
+  // шарф и хвост шарфа
+  const fl = Math.sin(t * 6 + ph) * 6 * wind;
+  ctx.fillStyle = C.scarf;
+  ctx.beginPath(); ctx.moveTo(-6, -168); ctx.quadraticCurveTo(-28 - fl, -150, -44 - fl * 1.6, -128 + fl * .4); ctx.lineTo(-36 - fl * 1.6, -122 + fl * .4); ctx.quadraticCurveTo(-20 - fl, -146, 0, -158); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(-20, -176, 40, 22, 9); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(-20, -160, 40, 5);
+  // голова
+  if (view === 'side') {
+    ctx.fillStyle = C.skin; ctx.beginPath(); ctx.arc(4, -198, 21, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(22, -200); ctx.lineTo(28, -192); ctx.lineTo(22, -189); ctx.fill(); // нос
+    ctx.fillStyle = C.hair;
+    ctx.beginPath(); ctx.moveTo(-20, -186); ctx.quadraticCurveTo(-24, -224, 4, -222); ctx.quadraticCurveTo(26, -222, 26, -206); ctx.lineTo(8, -208); ctx.lineTo(2, -194); ctx.lineTo(-6, -184); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#0b0b10'; ctx.beginPath(); ctx.arc(16, -199, 2.4, 0, TAU); ctx.fill();
+  } else {
+    ctx.fillStyle = C.hair; ctx.beginPath(); ctx.arc(0, -199, 23, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-23, -199); ctx.lineTo(-20, -180); ctx.lineTo(20, -180); ctx.lineTo(23, -199); ctx.fill();
+    ctx.fillStyle = C.skin; ctx.fillRect(-9, -180, 18, 6);
+  }
+  arm(sw, true);
+  // контровой свет
+  if (rim > 0) {
+    ctx.globalCompositeOperation = 'source-atop';
+    const g = ctx.createLinearGradient(-40, -230, 40, -60);
+    g.addColorStop(0, `rgba(255,214,150,${rim * .55})`); g.addColorStop(.45, 'rgba(255,200,120,0)');
+    ctx.fillStyle = g; ctx.fillRect(-80, -260, 160, 270);
+    const g2 = ctx.createLinearGradient(14, 0, 34, 0);
+    g2.addColorStop(0, 'rgba(255,200,120,0)'); g2.addColorStop(1, `rgba(255,210,140,${rim * .6})`);
+    ctx.fillStyle = g2; ctx.fillRect(-80, -260, 160, 270);
+  }
+  ctx.restore();
+}
+function grandpa(x, y, s, a = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.globalAlpha = a;
+  ctx.fillStyle = '#000';
+  ctx.beginPath(); // пальто
+  ctx.moveTo(-26, 0); ctx.lineTo(-30, -120); ctx.quadraticCurveTo(-28, -170, 0, -176); ctx.quadraticCurveTo(30, -172, 32, -120); ctx.lineTo(30, 0); ctx.fill();
+  ctx.beginPath(); ctx.arc(4, -194, 19, 0, TAU); ctx.fill(); // голова
+  ctx.beginPath(); ctx.ellipse(2, -208, 28, 7, 0, 0, TAU); ctx.fill(); // кепка
+  ctx.beginPath(); ctx.arc(2, -212, 18, Math.PI, 0); ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.moveTo(44, 0); ctx.lineTo(40, -110); ctx.quadraticCurveTo(38, -124, 26, -120); ctx.stroke(); // трость
+  ctx.restore();
+}
+
+// ---------- кадры ----------
+// каждый кадр: (u — время от начала, d — длительность, t — глобальное время)
+function lineT(i) { return TL.lines[i]; }
+function wordT(i, sub) { const L = lineT(i); const w = L.words.find(w => w.w.toLowerCase().includes(sub)); return w ? w.t : L.start; }
+
+const SH = {};
+let shakeAmp = 0; // устаревшее, тряска задаётся в SHAKES
+
+SH.flare = (u, d, t) => {
+  const fT = wordT(1, 'загорел'), lit = sstep(fT - .05, fT + .35, t);
+  camera(lerp(1, 1.13, easeInOut(t / (d + 0.4))), 60, 120 * easeInOut(t / d));
+  sky(t, 1180, lit);
+  moon(250, 420, 54);
+  // скала
+  sea(t, 1180, 800, lit * (.4 + .6 * Math.abs(Math.cos(t * 1.1))));
+  ctx.fillStyle = C.rock;
+  ctx.beginPath(); ctx.moveTo(470, 2000); ctx.lineTo(520, 1330); ctx.lineTo(610, 1260); ctx.lineTo(720, 1250); ctx.lineTo(980, 1230); ctx.lineTo(1300, 1240); ctx.lineTo(1300, 2000); ctx.fill();
+  // дом девочки
+  ctx.fillStyle = '#05070c'; ctx.fillRect(600, 1180, 110, 76);
+  ctx.beginPath(); ctx.moveTo(590, 1182); ctx.lineTo(655, 1130); ctx.lineTo(720, 1182); ctx.fill();
+  ctx.fillStyle = '#ffcf7a'; ctx.fillRect(628, 1206, 18, 20);
+  glow(637, 1216, 60, 'rgba(255,190,110,A)', .35);
+  const L = lighthouse(830, 1250, 1.05, lit, t);
+  const fl = beam(L.lx, L.ly, t * 1.1 + 1.2, 1100, 40, lit) || 0;
+  // вспышка зажигания
+  const burst = Math.max(0, 1 - Math.abs(t - fT - .12) / .35);
+  if (burst > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(L.lx, L.ly, 900, 'rgba(255,240,200,A)', burst * .9); ctx.restore(); }
+  if (t > fT && t < fT + .1) shakeAmp = 14;
+  rain(t, 1);
+  return fl * .3;
+};
+
+SH.window = (u, d, t) => {
+  camera(lerp(1.0, 1.1, easeInOut(u / d)), 0, 40);
+  // комната
+  ctx.fillStyle = '#0d1320'; ctx.fillRect(-100, -100, W + 200, H + 200);
+  // окно
+  const wx = 270, wy = 430, ww = 540, wh = 700;
+  ctx.save(); ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip();
+  ctx.translate(wx, wy); ctx.scale(ww / W, wh / 1300); ctx.translate(0, -300);
+  sky(t, 1180, .6); sea(t, 1180, 560, .5);
+  ctx.fillStyle = C.rock; ctx.beginPath(); ctx.moveTo(330, 1600); ctx.lineTo(420, 1210); ctx.lineTo(800, 1200); ctx.lineTo(900, 1600); ctx.fill();
+  const L = lighthouse(600, 1210, .7, 1, t);
+  const a = t * 1.1 + 1.2;
+  const fl = beam(L.lx, L.ly, a, 900, 30, 1) || 0;
+  rain(t, 1.4, 5);
+  ctx.restore();
+  // стекло: капли
+  const r = rng(11); ctx.fillStyle = 'rgba(200,220,255,.18)';
+  for (let i = 0; i < 70; i++) { const x = wx + r() * ww, y = wy + ((r() * wh + t * (20 + r() * 80)) % wh); ctx.beginPath(); ctx.ellipse(x, y, 2 + r() * 3, 3 + r() * 5, 0, 0, TAU); ctx.fill(); }
+  // рама
+  ctx.strokeStyle = '#06090f'; ctx.lineWidth = 26; ctx.strokeRect(wx, wy, ww, wh);
+  ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(wx + ww / 2, wy); ctx.lineTo(wx + ww / 2, wy + wh); ctx.moveTo(wx, wy + wh * .45); ctx.lineTo(wx + ww, wy + wh * .45); ctx.stroke();
+  ctx.fillStyle = '#080c14'; ctx.fillRect(wx - 60, wy + wh + 10, ww + 120, 40);
+  // свет луча заливает комнату
+  const k = .25 + fl * 1.2;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(0, wy, 0, H);
+  g.addColorStop(0, `rgba(255,200,130,${.12 * k})`); g.addColorStop(1, 'rgba(255,200,130,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(wx, wy + wh); ctx.lineTo(wx + ww, wy + wh); ctx.lineTo(wx + ww + 300, H + 100); ctx.lineTo(wx - 300, H + 100); ctx.fill();
+  ctx.restore();
+  // девочка спиной у окна
+  girl(540, 2260, 5.2, 'back', 0, { walk: 0, wind: .15, t, rim: .3 + fl });
+  return fl * .2;
+};
+
+SH.bed = (u, d, t) => {
+  camera(1.08, lerp(-60, 60, easeInOut(u / d)), 0);
+  ctx.fillStyle = '#0b101b'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  // пол
+  ctx.fillStyle = '#080b12'; ctx.fillRect(-200, 1320, W + 400, 800);
+  // кровать
+  ctx.fillStyle = '#2a1d14'; ctx.fillRect(110, 1060, 30, 340); ctx.fillRect(900, 1150, 26, 250);
+  ctx.fillStyle = '#3a2a1e'; ctx.fillRect(130, 1230, 790, 70);
+  ctx.fillStyle = '#c7c2b4'; ctx.beginPath(); ctx.roundRect(140, 1180, 770, 70, 18); ctx.fill();
+  ctx.fillStyle = '#e6e1d4'; ctx.beginPath(); ctx.ellipse(250, 1170, 100, 40, -.05, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#cfc9bb'; ctx.beginPath(); ctx.ellipse(250, 1170, 50, 14, 0, 0, TAU); ctx.fill(); // вмятина
+  // откинутое одеяло
+  ctx.fillStyle = '#5a3b33';
+  ctx.beginPath(); ctx.moveTo(500, 1190); ctx.bezierCurveTo(600, 1130, 700, 1220, 780, 1160); ctx.bezierCurveTo(850, 1120, 900, 1200, 930, 1250); ctx.lineTo(960, 1420); ctx.bezierCurveTo(800, 1440, 700, 1380, 620, 1400); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(620, 1250); ctx.quadraticCurveTo(700, 1300, 760, 1240); ctx.stroke();
+  // тумбочка, очки, трость НЕ на месте — только очки
+  ctx.fillStyle = '#20160f'; ctx.fillRect(-20, 1170, 110, 230);
+  ctx.strokeStyle = '#b9a98a'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(20, 1160, 13, 0, TAU); ctx.moveTo(59, 1160); ctx.arc(46, 1160, 13, 0, TAU); ctx.stroke();
+  // занавеска у открытого окна
+  const fl = Math.sin(t * 2.4) * 40 + Math.sin(t * 5.1) * 15;
+  ctx.fillStyle = '#16233a'; ctx.fillRect(860, 380, 300, 560);
+  ctx.strokeStyle = '#06090f'; ctx.lineWidth = 18; ctx.strokeRect(860, 380, 300, 560);
+  ctx.fillStyle = 'rgba(70,86,120,.75)';
+  ctx.beginPath(); ctx.moveTo(880, 360); ctx.lineTo(1000, 360); ctx.bezierCurveTo(990 + fl, 560, 1000 - fl * .6, 760, 980 + fl * 1.3, 960); ctx.lineTo(900 + fl * .8, 960); ctx.bezierCurveTo(910 - fl * .4, 760, 880 + fl * .5, 560, 880, 360); ctx.fill();
+  // проходящий луч
+  const p = ((t * 1.1 + 1.2) % TAU) / TAU;
+  const bx = lerp(-500, 1600, p);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(bx - 260, 0, bx + 260, 0);
+  g.addColorStop(0, 'rgba(255,195,120,0)'); g.addColorStop(.5, 'rgba(255,195,120,.2)'); g.addColorStop(1, 'rgba(255,195,120,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(bx - 120, -200); ctx.lineTo(bx + 120, -200); ctx.lineTo(bx + 360, H + 200); ctx.lineTo(bx - 360, H + 200); ctx.fill();
+  ctx.restore();
+};
+
+SH.door = (u, d, t) => {
+  camera(lerp(1.0, 1.08, u / d), 0, 0);
+  ctx.fillStyle = '#0a0f19'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  // стена башни (каменная, изогнутая)
+  ctx.save(); ctx.globalAlpha = .55; ctx.drawImage(STONE, 0, -300); ctx.restore();
+  const sh = ctx.createLinearGradient(0, 0, W, 0);
+  sh.addColorStop(0, 'rgba(5,7,12,.9)'); sh.addColorStop(.5, 'rgba(5,7,12,.2)'); sh.addColorStop(1, 'rgba(5,7,12,.9)');
+  ctx.fillStyle = sh; ctx.fillRect(0, -200, W, 1500);
+  // земля мокрая
+  ctx.fillStyle = fillGrad(1250, H, [[0, '#0b0f17'], [1, '#04060a']]); ctx.fillRect(-200, 1250, W + 400, 900);
+  // дверной проём с тёплым светом
+  const dx = 380, dy = 640, dw = 320, dh = 620;
+  ctx.fillStyle = '#ffcf85';
+  ctx.beginPath(); ctx.moveTo(dx, dy + dh); ctx.lineTo(dx, dy + 160); ctx.arc(dx + dw / 2, dy + 160, dw / 2, Math.PI, 0); ctx.lineTo(dx + dw, dy + dh); ctx.fill();
+  ctx.fillStyle = 'rgba(160,90,40,.6)'; // ступени внутри
+  for (let i = 0; i < 5; i++) ctx.fillRect(dx + 40 + i * 30, dy + dh - 60 - i * 60, dw - 80 - i * 40, 16);
+  // створка двери качается
+  const sw = .55 + Math.sin(t * 1.7) * .08 + Math.sin(t * 4.3) * .03;
+  ctx.fillStyle = '#2c1d12';
+  ctx.beginPath(); ctx.moveTo(dx + dw, dy + dh); ctx.lineTo(dx + dw, dy + 30); ctx.lineTo(dx + dw + dw * sw * .55, dy - 10); ctx.lineTo(dx + dw + dw * sw * .55, dy + dh + 50); ctx.fill();
+  ctx.strokeStyle = '#1a110a'; ctx.lineWidth = 6; for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(dx + dw + dw * sw * .55 * i / 4, dy + 30 - 40 * i / 4); ctx.lineTo(dx + dw + dw * sw * .55 * i / 4, dy + dh + 50 * i / 4); ctx.stroke(); }
+  // световая дорожка на земле
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(0, dy + dh, 0, H);
+  g.addColorStop(0, 'rgba(255,190,110,.55)'); g.addColorStop(1, 'rgba(255,190,110,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(dx, dy + dh); ctx.lineTo(dx + dw, dy + dh); ctx.lineTo(dx + dw + 380, H); ctx.lineTo(dx - 380, H); ctx.fill();
+  glow(dx + dw / 2, dy + dh / 2, 520, 'rgba(255,180,100,A)', .3);
+  ctx.restore();
+  // девочка бежит к двери
+  const k = easeInOut(u / (d + .3));
+  girl(lerp(560, 540, k), lerp(2050, 1290, k), lerp(5.2, 1.5, k), 'back', t * 11, { t, rim: .5, wind: 1 });
+  rain(t, 1.2, 8);
+};
+
+SH.ships = (u, d, t) => {
+  camera(lerp(1.0, 1.15, easeInOut(u / d)), 0, -40 * u / d);
+  sky(t, 1050, .2);
+  sea(t, 1050, null, 0);
+  // туман
+  const fog = ctx.createLinearGradient(0, 860, 0, 1200);
+  fog.addColorStop(0, 'rgba(120,150,170,0)'); fog.addColorStop(.5, 'rgba(120,150,170,.25)'); fog.addColorStop(1, 'rgba(120,150,170,0)');
+  ctx.fillStyle = fog; ctx.fillRect(-200, 860, W + 400, 340);
+  // корабли-призраки
+  const ships = [[300, 1052, 1.0, 0], [640, 1046, .7, .35], [860, 1058, .85, .7]];
+  for (const [x, y, s, del] of ships) {
+    const a = sstep(del, del + 1.6, u) * .9, gs = s * (1 + .08 * u / d);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(x + Math.sin(t * .6 + x) * 6, y + Math.sin(t * 1.3 + x) * 4); ctx.scale(gs, gs);
+    ctx.fillStyle = 'rgba(25,40,48,.95)';
+    ctx.beginPath(); ctx.moveTo(-120, -10); ctx.lineTo(120, -10); ctx.lineTo(95, 20); ctx.lineTo(-100, 20); ctx.fill();
+    ctx.fillRect(-4, -200, 6, 190); ctx.fillRect(-64, -150, 5, 140); ctx.fillRect(56, -160, 5, 150);
+    ctx.fillStyle = 'rgba(80,110,115,.55)';
+    for (const [mx, top, w] of [[-2, -190, 70], [-62, -140, 46], [58, -150, 50]]) {
+      ctx.beginPath(); ctx.moveTo(mx - w / 2, top + 10); ctx.lineTo(mx + w / 2, top + 10); ctx.lineTo(mx + w / 2 - 6, top + 90); ctx.lineTo(mx + 10, top + 70); ctx.lineTo(mx - 4, top + 100); ctx.lineTo(mx - w / 2 + 4, top + 85); ctx.fill();
+    }
+    ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a;
+    glow(x - 80 * gs, y - 30 * gs, 40, 'rgba(170,255,220,A)', .9 * (.7 + .3 * Math.sin(t * 3 + x)));
+    glow(x + 90 * gs, y - 24 * gs, 30, 'rgba(170,255,220,A)', .8);
+    ctx.restore();
+  }
+  // проходящий луч маяка сверху слева
+  const a = t * 1.1 + 1.2, p = Math.sin(a);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const bx = 540 + Math.cos(a) * 900;
+  const g = ctx.createRadialGradient(bx, 1060, 0, bx, 1060, 500);
+  g.addColorStop(0, `rgba(255,220,160,${.25 * Math.max(0, p)})`); g.addColorStop(1, 'rgba(255,220,160,0)');
+  ctx.fillStyle = g; ctx.fillRect(bx - 500, 560, 1000, 1000); ctx.restore();
+  // скала и девочка на переднем плане
+  ctx.fillStyle = C.rock; ctx.beginPath(); ctx.moveTo(-200, 1520); ctx.lineTo(260, 1470); ctx.lineTo(560, 1560); ctx.lineTo(760, 1700); ctx.lineTo(800, 2100); ctx.lineTo(-200, 2100); ctx.fill();
+  girl(250, 1490, 1.9, 'back', 0, { walk: 0, t, wind: 1.6, rim: .25 });
+  rain(t, .7, 12);
+};
+
+function stairsLight(k) { return k; }
+SH.spiral = (u, d, t) => {
+  camera(1, 0, 0);
+  const rot = t * .22, z = lerp(1, 1.25, u / d);
+  ctx.fillStyle = '#060608'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  ctx.save(); ctx.translate(W / 2, H * .42); ctx.scale(z, z);
+  // кольца стен
+  for (let i = 0; i < 14; i++) {
+    const r = 1300 * Math.pow(.8, i);
+    ctx.fillStyle = `hsl(28,14%,${4 + i * 2.2}%)`; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+  }
+  glow(0, 0, 260, 'rgba(255,215,150,A)', .95);
+  ctx.fillStyle = C.hot; ctx.beginPath(); ctx.arc(0, 0, 46, 0, TAU); ctx.fill();
+  // ступени по спирали
+  for (let k = 0; k < 120; k++) {
+    const a = k * .36 + rot, r1 = 1150 * Math.pow(.972, k), r0 = r1 * .62;
+    const l = 8 + (1 - r1 / 1150) * 42;
+    ctx.fillStyle = `hsl(28,22%,${l}%)`;
+    ctx.beginPath(); ctx.arc(0, 0, r1, a, a + .3); ctx.arc(0, 0, r0, a + .3, a, true); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = `rgba(0,0,0,.45)`; ctx.beginPath(); ctx.arc(0, 0, r1, a + .27, a + .3); ctx.arc(0, 0, r0, a + .3, a + .27, true); ctx.closePath(); ctx.fill();
+  }
+  // перила
+  ctx.strokeStyle = 'rgba(20,14,10,.9)'; ctx.lineWidth = 7; ctx.beginPath();
+  for (let k = 0; k < 120; k++) { const a = k * .36 + rot + .15, r = 1150 * Math.pow(.972, k) * .6; k ? ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  ctx.stroke();
+  ctx.restore();
+  dust(t, W / 2, H * .42, 500, .6);
+};
+
+SH.climb = (u, d, t, li) => {
+  const k = li === 11 ? .45 : li === 14 ? .75 : .95;
+  const speed = li === 11 ? 60 : 110;
+  camera(1.04, 0, 0);
+  if (li >= 14) shakeAmp = Math.max(shakeAmp, li === 15 ? 5 : 3);
+  // стена с прокруткой (подъём)
+  const off = (t * speed) % 1920;
+  ctx.save(); ctx.globalAlpha = .9; ctx.drawImage(STONE, 0, off - 1920); ctx.drawImage(STONE, 0, off); ctx.restore();
+  // тёплый свет сверху
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, `rgba(255,190,110,${.55 * k})`); g.addColorStop(.6, `rgba(255,150,80,${.12 * k})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(-100, -100, W + 200, H + 200); ctx.restore();
+  ctx.fillStyle = 'rgba(4,4,8,.35)'; ctx.fillRect(-100, -100, W + 200, H + 200);
+  // ступени по диагонали
+  const stepW = 150, stepH = 70, o = (t * speed * 1.4) % stepW;
+  for (let i = -3; i < 12; i++) {
+    const x = i * stepW - o, y = 1500 - (i * stepW - o) * (stepH / stepW) * 1.4;
+    ctx.fillStyle = '#3c3129'; ctx.fillRect(x, y, stepW + 2, 30);
+    ctx.fillStyle = '#1a1511'; ctx.fillRect(x, y + 30, stepW + 2, 1400);
+    ctx.fillStyle = `rgba(255,200,130,${.25 * k})`; ctx.fillRect(x, y, stepW + 2, 4);
+  }
+  // перила
+  ctx.strokeStyle = '#0e0a07'; ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.moveTo(-100, 1420 + 100 * 1.4 * stepH / stepW); ctx.lineTo(W + 100, 1420 - (W + 100) * 1.4 * stepH / stepW); ctx.stroke();
+  // девочка шагает
+  const sx = 520, sy = 1500 - (sx + 20) * (stepH / stepW) * 1.4 + 4;
+  girl(sx, sy, 2.6, 'side', t * (li === 11 ? 7 : 11), { t, rim: .4 + k * .5, wind: .4 });
+  dust(t, 540, 700, 700, k * .7, 21);
+};
+
+SH.face = (u, d, t, li) => {
+  const k = li === 13 ? lerp(.7, 1, u / d) : .55;
+  camera(lerp(1.0, 1.06, u / d), 0, 0);
+  // фон: тёплое марево сверху справа
+  ctx.fillStyle = '#0a0705'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  glow(1000 + Math.sin(t * 3) * 10, 200, 1300, 'rgba(255,170,90,A)', .55 * k);
+  ctx.restore();
+  // силуэт профиля (смотрит вверх-вправо)
+  ctx.save(); ctx.translate(380, 1220); ctx.rotate(-.18); ctx.scale(3.3, 3.3);
+  const prof = new Path2D('M-120 160 C-130 60 -120 -40 -70 -100 C-40 -140 10 -150 40 -130 C60 -118 70 -100 72 -84 C74 -74 90 -60 96 -50 C100 -44 92 -40 84 -38 C86 -30 86 -24 80 -20 C84 -14 82 -6 74 -4 C72 6 66 14 50 14 C40 14 34 20 34 34 C34 60 50 80 60 160 Z');
+  ctx.fillStyle = '#0d0907'; ctx.fill(prof);
+  // волосы
+  const hair = new Path2D('M-130 60 C-150 -60 -100 -150 -20 -152 C40 -154 70 -120 74 -96 C40 -110 0 -96 -10 -60 C-30 -70 -50 -40 -60 0 C-80 20 -100 60 -110 90 Z');
+  ctx.fillStyle = '#050405'; ctx.fill(hair);
+  // контровой свет по профилю
+  ctx.save(); ctx.clip(prof); ctx.beginPath(); ctx.rect(-10, -160, 140, 240); ctx.clip();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineWidth = 7; ctx.strokeStyle = `rgba(255,190,110,${.85 * k})`; ctx.filter = 'blur(2px)'; ctx.stroke(prof);
+  ctx.restore();
+  // шарф
+  ctx.lineCap = 'round'; ctx.lineWidth = 46; ctx.strokeStyle = '#4a1a0b';
+  ctx.beginPath(); ctx.moveTo(-118, 112); ctx.quadraticCurveTo(-30, 150, 58, 118); ctx.stroke();
+  ctx.lineWidth = 5; ctx.strokeStyle = `rgba(255,150,80,${.7 * k})`;
+  ctx.beginPath(); ctx.moveTo(-20, 112); ctx.quadraticCurveTo(20, 112, 60, 96); ctx.stroke();
+  // глаз-блик
+  ctx.fillStyle = `rgba(255,220,170,${.9 * k})`; ctx.beginPath(); ctx.ellipse(46, -68, 5, 2.4, -.3, 0, TAU); ctx.fill();
+  ctx.restore();
+  dust(t, 700, 700, 600, k * .8, 33);
+};
+
+SH.step200 = (u, d, t) => {
+  camera(lerp(1.0, 1.1, easeInOut(u / d)), 0, 0);
+  ctx.fillStyle = '#0a0806'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  ctx.save(); ctx.globalAlpha = .5; ctx.drawImage(STONE, 0, -600); ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  // ступень крупно
+  ctx.fillStyle = '#4a3c31'; ctx.fillRect(-200, 1000, W + 400, 70);
+  ctx.fillStyle = '#211a14'; ctx.fillRect(-200, 1070, W + 400, 1000);
+  ctx.fillStyle = 'rgba(255,200,130,.35)'; ctx.fillRect(-200, 1000, W + 400, 6);
+  ctx.font = '700 110px Corm'; ctx.fillStyle = 'rgba(230,200,160,.4)'; ctx.textAlign = 'center'; ctx.fillText('200', 540, 1560);
+  ctx.save(); ctx.translate(560, 930); ctx.scale(1.9, 1.9); ctx.rotate(-1.35);
+  ctx.fillStyle = '#5b4426'; ctx.fillRect(-60, -110, 120, 18); ctx.fillRect(-60, 92, 120, 22);
+  ctx.fillStyle = 'rgba(170,190,180,.25)'; ctx.fillRect(-52, -92, 104, 184);
+  ctx.strokeStyle = '#5b4426'; ctx.lineWidth = 7; for (const x of [-52, 0, 52]) { ctx.beginPath(); ctx.moveTo(x, -92); ctx.lineTo(x, 92); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; // трещина
+  ctx.beginPath(); ctx.moveTo(-40, -60); ctx.lineTo(-14, -20); ctx.lineTo(-30, 10); ctx.moveTo(-14, -20); ctx.lineTo(18, -36); ctx.stroke();
+  ctx.strokeStyle = '#5b4426'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, -130, 34, Math.PI, 0); ctx.stroke();
+  ctx.restore();
+  // свет сверху
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createLinearGradient(0, 0, 0, 1300); g.addColorStop(0, 'rgba(255,190,110,.5)'); g.addColorStop(1, 'rgba(255,190,110,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(380, -200); ctx.lineTo(760, -200); ctx.lineTo(960, 1070); ctx.lineTo(180, 1070); ctx.fill();
+  ctx.restore();
+  dust(t, 560, 500, 480, .9, 44);
+};
+
+SH.wall = (u, d, t) => {
+  const L = lineT(18);
+  camera(lerp(1.0, 1.07, easeInOut(u / d)), 0, 0);
+  ctx.drawImage(STONE, -60, -200, 1200, 2133);
+  // свет сверху слева
+  const g = ctx.createRadialGradient(300, 300, 50, 300, 300, 1700);
+  g.addColorStop(0, 'rgba(255,190,120,.25)'); g.addColorStop(.5, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,.9)');
+  ctx.fillStyle = g; ctx.fillRect(-200, -200, W + 400, H + 400);
+  // нацарапанные слова
+  const rows = ['НЕ СМОТРИ', 'ЕМУ', 'В ГЛАЗА'];
+  const total = rows.join('').replace(/ /g, '').length;
+  const prog = clamp((t - L.start + .05) / (L.end - L.start)) * total;
+  ctx.font = '700 150px Corm'; ctx.textBaseline = 'alphabetic';
+  let n = 0;
+  rows.forEach((row, ri) => {
+    const w = ctx.measureText(row).width; let x = W / 2 - w / 2; const y = 640 + ri * 170;
+    for (const ch of row) {
+      const cw = ctx.measureText(ch).width;
+      if (ch !== ' ') {
+        const a = clamp(prog - n); n++;
+        if (a > 0) {
+          const r = rng(n * 13);
+          ctx.save(); ctx.translate(x, y); ctx.rotate((r() - .5) * .08);
+          ctx.fillStyle = `rgba(0,0,0,${.6 * a})`; ctx.fillText(ch, 3, 4);
+          ctx.fillStyle = `rgba(232,214,186,${.92 * a})`; ctx.fillText(ch, 0, 0);
+          ctx.strokeStyle = `rgba(255,245,225,${.5 * a})`; ctx.lineWidth = 1.5;
+          for (let s = 0; s < 3; s++) { ctx.beginPath(); ctx.moveTo(r() * cw, -r() * 110); ctx.lineTo(r() * cw, -r() * 110); ctx.stroke(); }
+          ctx.restore();
+          if (a < 1) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(x + cw / 2, y - 50, 70, 'rgba(255,230,190,A)', (1 - a) * .6); ctx.restore(); }
+        }
+      }
+      x += cw;
+    }
+  });
+};
+
+SH.breath = (u, d, t) => {
+  const br = .5 + .5 * Math.sin(u / 1.4 * TAU - Math.PI / 2);
+  camera(lerp(1.0, 1.12, u / d), 0, 0);
+  ctx.fillStyle = '#050405'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  // шахта: сходящиеся стены
+  for (let i = 0; i < 10; i++) {
+    const r = 1500 * Math.pow(.78, i);
+    ctx.fillStyle = `hsl(25,15%,${3 + i * 2}%)`; ctx.beginPath(); ctx.arc(W / 2, 760, r, 0, TAU); ctx.fill();
+  }
+  // люк с заклёпками
+  const cx = W / 2, cy = 760, R = 260;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(cx, cy, 700, 'rgba(255,180,100,A)', .25 + .55 * br); ctx.restore();
+  ctx.fillStyle = '#2d241e'; ctx.beginPath(); ctx.arc(cx, cy, R + 30, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#3e3229'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#1c1612'; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * (R + 15), cy + Math.sin(a) * (R + 15), 7, 0, TAU); ctx.fill(); }
+  // свет в щели
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = `rgba(255,220,150,${.4 + .6 * br})`; ctx.lineWidth = 4 + 6 * br; ctx.beginPath(); ctx.arc(cx, cy, R + 2, 0, TAU); ctx.stroke();
+  ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - 120, cy - 40); ctx.lineTo(cx - 30, cy + 10); ctx.lineTo(cx + 50, cy - 20); ctx.lineTo(cx + 140, cy + 30); ctx.stroke();
+  ctx.restore();
+  dust(t, W / 2, 900, 600, .5, 55);
+};
+
+function eyeShape(cx, cy, w, h, open) {
+  const p = new Path2D(); const hh = h * open;
+  p.moveTo(cx - w / 2, cy); p.bezierCurveTo(cx - w * .2, cy - hh * 1.3, cx + w * .2, cy - hh * 1.3, cx + w / 2, cy);
+  p.bezierCurveTo(cx + w * .2, cy + hh * 1.1, cx - w * .2, cy + hh * 1.1, cx - w / 2, cy); return p;
+}
+function drawEye(cx, cy, w, h, open, pupil, t, glowK = 1) {
+  // веко/кожа
+  ctx.fillStyle = '#2a1712'; ctx.fillRect(-500, -500, W + 1000, H + 1000);
+  const r = rng(5);
+  for (let i = 0; i < 40; i++) { ctx.strokeStyle = `rgba(0,0,0,${.15 + r() * .2})`; ctx.lineWidth = 2 + r() * 4; ctx.beginPath(); const yy = cy + (r() - .5) * 1600; ctx.moveTo(-200, yy); ctx.quadraticCurveTo(W / 2, yy + (r() - .5) * 300, W + 200, yy + (r() - .5) * 100); ctx.stroke(); }
+  if (open <= 0.01) { ctx.strokeStyle = '#120806'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(cx - w / 2, cy); ctx.quadraticCurveTo(cx, cy + 30, cx + w / 2, cy); ctx.stroke(); return; }
+  const shape = eyeShape(cx, cy, w, h, open);
+  ctx.save(); ctx.clip(shape);
+  // склера
+  const sg = ctx.createRadialGradient(cx, cy, 0, cx, cy, w * .55);
+  sg.addColorStop(0, '#f3e2c4'); sg.addColorStop(.7, '#d9b892'); sg.addColorStop(1, '#6b3d2a');
+  ctx.fillStyle = sg; ctx.fillRect(cx - w, cy - h * 2, w * 2, h * 4);
+  ctx.strokeStyle = 'rgba(160,40,30,.45)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 26; i++) { const a = r() * TAU; let x = cx + Math.cos(a) * w * .5, y = cy + Math.sin(a) * h; ctx.beginPath(); ctx.moveTo(x, y); for (let s = 0; s < 5; s++) { x += (cx - x) * .12 + (r() - .5) * 30; y += (cy - y) * .12 + (r() - .5) * 30; ctx.lineTo(x, y); } ctx.stroke(); }
+  // радужка
+  const IR = h * .95;
+  const ig = ctx.createRadialGradient(cx, cy, IR * .1, cx, cy, IR);
+  ig.addColorStop(0, '#fff3c0'); ig.addColorStop(.35, '#ffb733'); ig.addColorStop(.75, '#b45a12'); ig.addColorStop(.93, '#3a1606'); ig.addColorStop(1, '#1a0a03');
+  ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(cx, cy, IR, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,230,160,.35)'; ctx.lineWidth = 3;
+  for (let i = 0; i < 90; i++) { const a = i / 90 * TAU + r() * .05, r0 = IR * (.3 + r() * .15), r1 = IR * (.75 + r() * .2); ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke(); }
+  // зрачок
+  ctx.fillStyle = '#030202'; ctx.beginPath(); ctx.ellipse(cx, cy, IR * pupil * .55, IR * pupil, 0, 0, TAU); ctx.fill();
+  // блик
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.ellipse(cx - IR * .35, cy - IR * .4, IR * .1, IR * .06, -.5, 0, TAU); ctx.fill();
+  ctx.restore();
+  // тень век и ресницы
+  ctx.save(); ctx.strokeStyle = '#0f0604'; ctx.lineWidth = 16; ctx.stroke(shape);
+  ctx.lineWidth = 6; const hh = h * open;
+  for (let i = 1; i < 18; i++) { const k = i / 18, x = cx - w / 2 + w * k, y = cy - hh * 1.3 * Math.sin(k * Math.PI) * .75; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + (k - .5) * 30, y - 40, x + (k - .5) * 70, y - 60 - Math.sin(k * Math.PI) * 30); ctx.stroke(); }
+  ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(cx, cy, w * .8, 'rgba(255,170,60,A)', .35 * glowK); ctx.restore();
+}
+
+SH.top = (u, d, t, li) => {
+  camera(lerp(1.0, 1.18, easeInOut(u / d)), 0, li === 21 ? 60 : 0);
+  ctx.fillStyle = '#04050a'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  // ночь за стеклом
+  ctx.save(); ctx.globalAlpha = .7; sky(t, 1300, .3); ctx.restore();
+  // сфера света вместо лампы
+  const cx = W / 2, cy = 800, R = 300, pulse = .5 + .5 * Math.sin(t * 4.4);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  glow(cx, cy, 900, 'rgba(255,180,90,A)', .55 + .2 * pulse);
+  const og = ctx.createRadialGradient(cx - 60, cy - 80, 30, cx, cy, R);
+  og.addColorStop(0, '#fff6dc'); og.addColorStop(.6, '#ffc062'); og.addColorStop(1, 'rgba(200,90,30,.9)');
+  ctx.fillStyle = og; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+  ctx.restore();
+  // складка века — намёк
+  const hint = li === 21 ? sstep(0, d * .7, u) : .25;
+  ctx.strokeStyle = `rgba(120,40,10,${.6 * hint})`; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(cx - R * .9, cy + 10); ctx.quadraticCurveTo(cx, cy + 70, cx + R * .9, cy + 10); ctx.stroke();
+  // рама фонарной комнаты
+  ctx.strokeStyle = '#020203'; ctx.lineWidth = 34;
+  for (const x of [80, 380, 700, 1000]) { ctx.beginPath(); ctx.moveTo(x, -200); ctx.lineTo(x, 1500); ctx.stroke(); }
+  ctx.lineWidth = 50; ctx.beginPath(); ctx.moveTo(-200, 1320); ctx.lineTo(W + 200, 1320); ctx.stroke();
+  ctx.fillStyle = '#020203'; ctx.fillRect(-200, 1320, W + 400, 800);
+  // девочка поднимается из люка
+  const rise = li === 20 ? easeOut(u / d) : 1;
+  girl(540, lerp(2500, 2080, rise), 4.4, 'back', 0, { walk: 0, t, wind: .2, rim: .9 });
+};
+
+SH.eye = (u, d, t) => {
+  const o = easeOut(clamp((u - .1) / .55)), pupil = lerp(.62, .34, easeOut(clamp((u - .5) / .7)));
+  if (u > .1 && u < .2) shakeAmp = 22;
+  camera(lerp(1.08, 1.0, easeOut(u / d)), 0, 0);
+  drawEye(W / 2, 900, 1250, 470, o, pupil, t, 1);
+  const fl = Math.max(0, 1 - Math.abs(u - .2) / .12) * .7;
+  return fl;
+};
+
+SH.pupil = (u, d, t) => {
+  camera(1, 0, 0);
+  const L = lineT(23), dt = wordT(23, 'дед');
+  const z = lerp(1, 7.5, easeInOut(clamp(u / (L.end - L.start + .3))));
+  ctx.save(); ctx.translate(W / 2, 900); ctx.scale(z, z); ctx.translate(-W / 2, -900);
+  drawEye(W / 2, 900, 1250, 470, 1, .34, t, .6);
+  ctx.restore();
+  // силуэт деда внутри зрачка
+  const a = sstep(dt - .25, dt + .25, t);
+  if (z > 3) {
+    const pr = 470 * .95 * .34 * z; // радиус зрачка на экране
+    ctx.save(); ctx.beginPath(); ctx.ellipse(W / 2, 900, pr * .55, pr, 0, 0, TAU); ctx.clip();
+    ctx.fillStyle = '#030202'; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    glow(W / 2, 1000, 620, 'rgba(255,160,70,A)', .55 * a);
+    const fg = ctx.createLinearGradient(0, 1100, 0, 1260); fg.addColorStop(0, `rgba(255,170,80,${.35 * a})`); fg.addColorStop(1, 'rgba(255,170,80,0)');
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(W / 2, 1150, 300, 40, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+    grandpa(W / 2, 1150, 1.9, 1);
+    // контур деда тёплым
+    ctx.restore();
+  }
+};
+
+SH.title = (u, d, t) => {
+  camera(1, 0, 0);
+  ctx.fillStyle = '#000'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  const a = sstep(.15, .9, u), s = lerp(1.04, 1, easeOut(u / d));
+  ctx.save(); ctx.translate(W / 2, 900); ctx.scale(s, s); ctx.globalAlpha = a;
+  ctx.textAlign = 'center';
+  ctx.font = '700 118px Corm'; ctx.fillStyle = '#f0d9a8'; ctx.letterSpacing = '6px';
+  ctx.fillText('МАЯК', 0, -40); ctx.fillText('БЕЗ ЛАМПЫ', 0, 80);
+  ctx.fillStyle = '#c9a25f'; ctx.fillRect(-180, 130, 360, 3);
+  ctx.font = '600 44px Osw'; ctx.letterSpacing = '12px'; ctx.fillStyle = '#c9a25f';
+  ctx.fillText(TL.episode, 0, 205);
+  ctx.globalAlpha = sstep(1.1, 1.8, u) * .75;
+  ctx.font = '600 34px Osw'; ctx.letterSpacing = '4px'; ctx.fillStyle = '#9b9488';
+  ctx.fillText('ПРОДОЛЖЕНИЕ — В СЕРИИ 2', 0, 330);
+  ctx.restore(); ctx.letterSpacing = '0px';
+};
+
+// какой кадр на какой реплике
+const SHOT_BY_LINE = ['flare', 'flare', 'window', 'window', 'bed', 'bed', 'door', 'ships', 'ships', 'spiral', 'spiral', 'climb', 'face', 'face', 'climb', 'climb', 'step200', 'wall', 'wall', 'breath', 'top', 'top', 'eye', 'pupil'];
+// переход в кадр: cut | fade
+const ENTER = { window: 'fade', bed: 'fade', door: 'fade', ships: 'fade', spiral: 'fade', climb: 'cut', face: 'cut', step200: 'cut', wall: 'cut', breath: 'fade', top: 'fade', eye: 'cut', pupil: 'cut', title: 'cut' };
+let SEGS = [];
+function buildSegs() {
+  SEGS = [];
+  TL.lines.forEach((L, i) => {
+    const name = SHOT_BY_LINE[i], last = SEGS[SEGS.length - 1];
+    if (last && last.name === name) return;
+    SEGS.push({ name, li: i, start: i === 0 ? 0 : L.start - .12 });
+  });
+  const lastLine = TL.lines[TL.lines.length - 1];
+  SEGS.push({ name: 'title', li: -1, start: lastLine.end + .25 });
+  SEGS.forEach((s, i) => s.end = i + 1 < SEGS.length ? SEGS[i + 1].start : TL.duration);
+}
+function lineAt(t) { let li = 0; TL.lines.forEach((L, i) => { if (t >= L.start - .12) li = i; }); return li; }
+
+// камера
+function camera(z, x, y) { ctx.scale(z, z); ctx.translate(-W / 2 + x, -H / 2 + y); }
+
+function drawSeg(seg, t) {
+  ctx.save(); ctx.translate(W / 2, H / 2);
+  const r = SH[seg.name](t - seg.start, seg.end - seg.start, t, lineAt(t));
+  ctx.restore();
+  return r || 0;
+}
+
+function captions(t) {
+  if (t > TL.lines[TL.lines.length - 1].end + .25) return;
+  let cur = null;
+  for (let i = 0; i < TL.lines.length; i++) {
+    const L = TL.lines[i], nxt = TL.lines[i + 1];
+    const until = Math.min(nxt ? nxt.start - .05 : L.end + .25, L.end + .6);
+    if (t >= L.start - .05 && t < until) cur = L;
+  }
+  if (!cur) return;
+  const shown = cur.words.filter(w => t >= w.t - .04);
+  if (!shown.length) return;
+  ctx.save(); ctx.font = '600 70px Osw'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const words = cur.words.map(w => w.w.toUpperCase());
+  // перенос строк по всем словам (чтобы текст не прыгал)
+  const maxW = 820, sp = ctx.measureText(' ').width; const rows = [[]]; let rw = 0;
+  words.forEach((w, i) => { const ww = ctx.measureText(w).width; if (rw + ww > maxW && rows[rows.length - 1].length) { rows.push([]); rw = 0; } rows[rows.length - 1].push(i); rw += ww + sp; });
+  const lh = 86, y0 = 1250 - (rows.length - 1) * lh / 2;
+  rows.forEach((row, ri) => {
+    const tw = row.reduce((s, i) => s + ctx.measureText(words[i]).width, 0) + sp * (row.length - 1);
+    let x = W / 2 - tw / 2;
+    row.forEach(i => {
+      const w = cur.words[i], ww = ctx.measureText(words[i]).width;
+      if (t >= w.t - .04) {
+        const k = clamp((t - w.t + .04) / .14), s = lerp(1.18, 1, easeOut(k));
+        ctx.save(); ctx.translate(x + ww / 2, y0 + ri * lh); ctx.scale(s, s); ctx.globalAlpha = clamp(k * 1.6);
+        ctx.lineJoin = 'round'; ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(words[i], -ww / 2, 0);
+        ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 18; ctx.fillStyle = '#fff'; ctx.fillText(words[i], -ww / 2, 0);
+        ctx.restore();
+      }
+      x += ww + sp;
+    });
+  });
+  ctx.restore();
+}
+function bigNumber(t) {
+  for (let i = 0; i < TL.lines.length; i++) {
+    const L = TL.lines[i]; if (!L.big) continue;
+    const nxt = TL.lines[i + 1], end = nxt ? nxt.start : L.end + .5;
+    if (t < L.start - .05 || t > end) continue;
+    const k = easeOut((t - L.start + .05) / .25), fade = 1 - sstep(end - .15, end, t);
+    ctx.save(); ctx.translate(110, 500); ctx.scale(lerp(1.3, 1, k), lerp(1.3, 1, k));
+    ctx.globalAlpha = clamp(k) * fade; ctx.font = '700 300px Corm'; ctx.textBaseline = 'alphabetic';
+    ctx.shadowColor = 'rgba(217,80,43,.6)'; ctx.shadowBlur = 40; ctx.fillStyle = C.red; ctx.fillText(L.big, 0, 0);
+    ctx.restore();
+  }
+}
+
+function render(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const si = SEGS.findIndex(s => t >= s.start && t < s.end);
+  const seg = SEGS[si < 0 ? SEGS.length - 1 : si];
+  // тряска (детерминированная, затухает)
+  const ft = ENTER[seg.name] === 'fade' ? .45 : 0;
+  const u = t - seg.start;
+  let flash = 0;
+  ctx.save();
+  // сначала рисуем кадр в буфер, чтобы применить тряску
+  flash = drawSeg(seg, t);
+  ctx.restore();
+  if (ft && u < ft && si > 0) {
+    // плавный переход: поверх рисуем предыдущий кадр с убывающей прозрачностью
+    const prev = SEGS[si - 1];
+    buf.getContext('2d').drawImage(cv, 0, 0);
+    ctx.save(); drawSeg(prev, t); ctx.restore();
+    ctx.save(); ctx.globalAlpha = sstep(0, ft, u); ctx.drawImage(buf, 0, 0); ctx.restore();
+  }
+  // тряска: смещаем готовый кадр
+  const sa = shakeAmpAt(t);
+  if (sa > .1) {
+    buf.getContext('2d').drawImage(cv, 0, 0);
+    const r = rng(Math.floor(t * 30));
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(buf, (r() - .5) * sa * 2 - sa * .5, (r() - .5) * sa * 2 - sa * .5, W + sa, H + sa);
+  }
+  // вспышка
+  if (flash > 0) { ctx.fillStyle = `rgba(255,240,215,${clamp(flash) * .55})`; ctx.fillRect(0, 0, W, H); }
+  if (seg.name !== 'title') {
+    // виньетка
+    const vg = ctx.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, H * .75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.65)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+    bigNumber(t);
+    captions(t);
+  }
+  // зерно
+  ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .1;
+  ctx.drawImage(GRAIN[Math.floor(t * 24) % GRAIN.length], 0, 0, W, H); ctx.restore();
+  // затемнение в самом начале
+  if (t < .25) { ctx.fillStyle = `rgba(0,0,0,${1 - t / .25})`; ctx.fillRect(0, 0, W, H); }
+}
+// события тряски по времени (детерминированно, без состояния)
+let SHAKES = [];
+function shakeAmpAt(t) {
+  let a = 0;
+  for (const [t0, amp, dec, dur] of SHAKES) { if (t >= t0 && t < t0 + dur) a = Math.max(a, amp * Math.exp(-(t - t0) * dec)); }
+  return a;
+}
+const buf = off(W, H);
+
+window.setup = async function (tl) {
+  TL = tl; prep(); buildSegs();
+  const fT = wordT(1, 'загорел');
+  const e = lineT(22).start - .12;
+  SHAKES = [[fT, 16, 4, 1.2], [e + .1, 26, 3.5, 1.5]];
+  // подъём 198/199 — мелкая постоянная дрожь
+  SHAKES.push([lineT(14).start - .12, 3, 0, lineT(16).start - lineT(14).start]);
+  SHAKES.push([lineT(15).start - .12, 5, 0, lineT(16).start - lineT(15).start]);
+  await document.fonts.load('600 70px Osw', 'АБВ'); await document.fonts.load('700 100px Corm', 'АБВ'); await document.fonts.ready;
+  return SEGS.map(s => `${s.name}@${s.start.toFixed(2)}`).join(' ');
+};
+window.render = render;
+</script></body></html>
