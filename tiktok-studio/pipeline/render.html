@@ -220,14 +220,15 @@ function girl(x, y, s, view, ph, opt = {}) {
   main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.drawImage(GB, 0, 0); main.restore();
 }
 function girlDraw(x, y, s, view, ph, opt) {
+  const P = Object.assign({ leg: '#2b303c', leg2: '#20242e', wrap: C.wrap, wrap2: '#a8977c', arm: '#3b5162', arm2: '#2a3a47', coat: C.coat, belt: '#4a3626', bag: '#6b4c31', scarf: C.scarf, skin: C.skin, hair: C.hair }, opt.pal || {});
   const dir = opt.dir || 1, rim = opt.rim || 0, walk = opt.walk ?? 1, wind = opt.wind ?? 1, t = opt.t || 0;
   ctx.save(); ctx.translate(x, y); ctx.scale(s * dir, s);
   const sw = Math.sin(ph) * walk, bob = Math.abs(Math.cos(ph)) * 3 * walk;
   ctx.translate(0, -bob);
   const leg = (a, front) => {
     ctx.save(); ctx.translate(view === 'side' ? 0 : (front ? 9 : -9), -86); ctx.rotate(view === 'side' ? a * .5 : 0);
-    ctx.fillStyle = front ? '#2b303c' : '#20242e'; ctx.fillRect(-7, 0, 14, 62);
-    ctx.fillStyle = front ? C.wrap : '#a8977c'; ctx.fillRect(-8, 50, 16, 34);
+    ctx.fillStyle = front ? P.leg : P.leg2; ctx.fillRect(-7, 0, 14, 62);
+    ctx.fillStyle = front ? P.wrap : P.wrap2; ctx.fillRect(-8, 50, 16, 34);
     ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.5;
     for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-8, 56 + i * 7); ctx.lineTo(8, 52 + i * 7); ctx.stroke(); }
     ctx.fillStyle = '#5a4a3a'; ctx.beginPath(); ctx.ellipse(view === 'side' ? 4 : 0, 85, 11, 5, 0, 0, TAU); ctx.fill();
@@ -235,37 +236,37 @@ function girlDraw(x, y, s, view, ph, opt) {
   };
   const arm = (a, front) => {
     ctx.save(); ctx.translate(view === 'side' ? 0 : (front ? 24 : -24), -150); ctx.rotate(view === 'side' ? -a * .6 : (front ? -.08 : .08));
-    ctx.fillStyle = front ? '#3b5162' : '#2a3a47';
+    ctx.fillStyle = front ? P.arm : P.arm2;
     ctx.beginPath(); ctx.roundRect(-7, 0, 14, 56, 7); ctx.fill();
-    ctx.fillStyle = front ? C.wrap : '#a8977c'; ctx.beginPath(); ctx.roundRect(-6.5, 44, 13, 16, 5); ctx.fill();
+    ctx.fillStyle = front ? P.wrap : P.wrap2; ctx.beginPath(); ctx.roundRect(-6.5, 44, 13, 16, 5); ctx.fill();
     ctx.restore();
   };
   leg(-sw, false); arm(-sw, false);
   // пальто
-  ctx.fillStyle = C.coat;
+  ctx.fillStyle = P.coat;
   ctx.beginPath(); ctx.moveTo(-22, -158); ctx.lineTo(22, -158); ctx.lineTo(30, -84); ctx.lineTo(-30, -84); ctx.closePath(); ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(view === 'side' ? 2 : 0, -158, 22, 74);
   // пояс и сумка
-  ctx.fillStyle = '#4a3626'; ctx.fillRect(-28, -110, 56, 7);
-  ctx.fillStyle = '#6b4c31'; ctx.beginPath(); ctx.roundRect(view === 'side' ? -26 : 8, -108, 20, 18, 3); ctx.fill();
+  ctx.fillStyle = P.belt; ctx.fillRect(-28, -110, 56, 7);
+  ctx.fillStyle = P.bag; ctx.beginPath(); ctx.roundRect(view === 'side' ? -26 : 8, -108, 20, 18, 3); ctx.fill();
   leg(sw, true);
   // шарф и хвост шарфа
   const fl = Math.sin(t * 6 + ph) * 6 * wind;
-  ctx.fillStyle = C.scarf;
+  ctx.fillStyle = P.scarf;
   ctx.beginPath(); ctx.moveTo(-6, -168); ctx.quadraticCurveTo(-28 - fl, -150, -44 - fl * 1.6, -128 + fl * .4); ctx.lineTo(-36 - fl * 1.6, -122 + fl * .4); ctx.quadraticCurveTo(-20 - fl, -146, 0, -158); ctx.fill();
   ctx.beginPath(); ctx.roundRect(-20, -176, 40, 22, 9); ctx.fill();
   ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(-20, -160, 40, 5);
   // голова
   if (view === 'side') {
-    ctx.fillStyle = C.skin; ctx.beginPath(); ctx.arc(4, -198, 21, 0, TAU); ctx.fill();
+    ctx.fillStyle = P.skin; ctx.beginPath(); ctx.arc(4, -198, 21, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.moveTo(22, -200); ctx.lineTo(28, -192); ctx.lineTo(22, -189); ctx.fill(); // нос
-    ctx.fillStyle = C.hair;
+    ctx.fillStyle = P.hair;
     ctx.beginPath(); ctx.moveTo(-20, -186); ctx.quadraticCurveTo(-24, -224, 4, -222); ctx.quadraticCurveTo(26, -222, 26, -206); ctx.lineTo(8, -208); ctx.lineTo(2, -194); ctx.lineTo(-6, -184); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#0b0b10'; ctx.beginPath(); ctx.arc(16, -199, 2.4, 0, TAU); ctx.fill();
   } else {
-    ctx.fillStyle = C.hair; ctx.beginPath(); ctx.arc(0, -199, 23, 0, TAU); ctx.fill();
+    ctx.fillStyle = P.hair; ctx.beginPath(); ctx.arc(0, -199, 23, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.moveTo(-23, -199); ctx.lineTo(-20, -180); ctx.lineTo(20, -180); ctx.lineTo(23, -199); ctx.fill();
-    ctx.fillStyle = C.skin; ctx.fillRect(-9, -180, 18, 6);
+    ctx.fillStyle = P.skin; ctx.fillRect(-9, -180, 18, 6);
   }
   arm(sw, true);
   // контровой свет
@@ -749,7 +750,7 @@ SH.title = (u, d, t) => {
   ctx.save(); ctx.translate(W / 2, 900); ctx.scale(s, s); ctx.globalAlpha = a;
   ctx.textAlign = 'center';
   ctx.font = '700 118px Corm'; ctx.fillStyle = '#f0d9a8'; ctx.letterSpacing = '6px';
-  ctx.fillText('МАЯК', 0, -40); ctx.fillText('БЕЗ ЛАМПЫ', 0, 80);
+  { const ws = TL.title.split(' '); ctx.fillText(ws[0], 0, -40); ctx.fillText(ws.slice(1).join(' '), 0, 80); }
   ctx.fillStyle = '#c9a25f'; ctx.fillRect(-180, 130, 360, 3);
   ctx.font = '600 44px Osw'; ctx.letterSpacing = '12px'; ctx.fillStyle = '#c9a25f';
   ctx.fillText(TL.episode, 0, 205);
@@ -1022,10 +1023,230 @@ SH.choice = (u, d, t) => {
   }
 };
 
+// ======================= «Последний цвет» =======================
+const BOY = { coat: '#e9b824', arm: '#f2c63c', arm2: '#c79914', scarf: '#d9a817', wrap: '#5c6067', wrap2: '#4b4f56', leg: '#3e4249', leg2: '#33363c', belt: '#8f7012', bag: '#6e6550', skin: '#bfb2a8', hair: '#26262a' };
+function grayPal(k) { const g = v => `hsl(220,4%,${v}%)`; return { coat: g(30 + k * 6), arm: g(34 + k * 6), arm2: g(26 + k * 6), scarf: g(45 + k * 4), wrap: g(55), wrap2: g(48), leg: g(22), leg2: g(18), belt: g(20), bag: g(28), skin: g(62), hair: g(14) }; }
+const SKY_BLUE = ['#2f7fd6', '#8cc8f2'], SKY_GRAY = ['#8e9399', '#c4c7ca'];
+function skyFill(y0, y1, cols) { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, cols[0]); g.addColorStop(1, cols[1]); return g; }
+function clouds(t, y, k = 1) {
+  const r = rng(17); ctx.fillStyle = `rgba(255,255,255,${.75 * k})`;
+  for (let i = 0; i < 9; i++) {
+    const x = ((r() * 1600 + t * (10 + r() * 14)) % 1600) - 260, yy = y + r() * 420, s = .6 + r() * .9;
+    for (let j = 0; j < 5; j++) { ctx.beginPath(); ctx.ellipse(x + j * 46 * s, yy - Math.sin(j / 4 * Math.PI) * 30 * s, 60 * s, 34 * s, 0, 0, TAU); ctx.fill(); }
+  }
+}
+function city(seed, base, hmin, hmax, shade, scroll = 0, winK = .25) {
+  const r = rng(seed); let x = -300 - (scroll % 2000);
+  while (x < W + 300) {
+    const w = 110 + r() * 160, h = hmin + r() * (hmax - hmin);
+    ctx.fillStyle = `hsl(220,5%,${shade + r() * 6}%)`; ctx.fillRect(x, base - h, w + 2, h + 600);
+    ctx.fillStyle = `rgba(255,255,255,${winK * .5})`;
+    for (let wy = base - h + 30; wy < base - 30; wy += 48) for (let wx = x + 18; wx < x + w - 24; wx += 36) if (r() > .35) ctx.fillRect(wx, wy, 16, 24);
+    if (r() > .6) { ctx.fillStyle = `hsl(220,5%,${shade - 4}%)`; ctx.fillRect(x + w * .3, base - h - 40, 14, 40); }
+    x += w + 6;
+  }
+}
+function jar(x, y, s, rgb, k, t, label = true) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (k > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(0, -70, 320, `rgba(${rgb},A)`, .5 * k); ctx.restore(); }
+  // содержимое
+  ctx.save(); ctx.beginPath(); ctx.roundRect(-62, -150, 124, 160, 26); ctx.clip();
+  const cg = ctx.createLinearGradient(0, -150, 0, 10); cg.addColorStop(0, `rgba(${rgb},${.55 * k + .1})`); cg.addColorStop(1, `rgba(${rgb},${.95 * k + .1})`);
+  ctx.fillStyle = cg; ctx.fillRect(-70, -160, 140, 180);
+  ctx.globalCompositeOperation = 'lighter';
+  const r = rng(5);
+  for (let i = 0; i < 40; i++) { const a = r() * TAU + t * (.6 + r()), rr = 10 + r() * 50; ctx.fillStyle = `rgba(255,255,255,${.5 * k * r()})`; ctx.beginPath(); ctx.arc(Math.cos(a) * rr, -70 + Math.sin(a * 1.3) * 60, 1.5 + r() * 3, 0, TAU); ctx.fill(); }
+  ctx.restore();
+  // стекло
+  ctx.strokeStyle = 'rgba(230,240,250,.8)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.roundRect(-62, -150, 124, 160, 26); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(-46, -134, 10, 120);
+  ctx.fillStyle = '#8a7a66'; ctx.beginPath(); ctx.roundRect(-50, -178, 100, 32, 8); ctx.fill(); // пробка
+  ctx.fillStyle = '#6d5f4e'; ctx.fillRect(-50, -158, 100, 6);
+  if (label) { ctx.fillStyle = '#e7e2d6'; ctx.fillRect(-46, -62, 92, 40); ctx.fillStyle = '#3a3a3a'; ctx.font = '600 13px Osw'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('НЕ ОТКРЫВАТЬ', 0, -42); }
+  ctx.restore();
+}
+function strangerFig(x, y, s, jarRgb = null, jarK = 0, t = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = '#5d6066'; // пальто
+  ctx.beginPath(); ctx.moveTo(-40, 0); ctx.lineTo(-46, -150); ctx.quadraticCurveTo(-44, -205, 0, -212); ctx.quadraticCurveTo(44, -205, 46, -150); ctx.lineTo(40, 0); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(2, -205, 44, 205);
+  ctx.strokeStyle = '#4b4e53'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -200); ctx.lineTo(0, -10); ctx.stroke();
+  ctx.fillStyle = '#2f3135'; ctx.fillRect(-30, 0, 22, 10); ctx.fillRect(8, 0, 22, 10);
+  ctx.fillStyle = '#8c8f94'; ctx.beginPath(); ctx.arc(0, -232, 24, 0, TAU); ctx.fill(); // голова
+  ctx.fillStyle = '#3a3c40'; ctx.beginPath(); ctx.ellipse(0, -250, 46, 9, 0, 0, TAU); ctx.fill(); // шляпа
+  ctx.beginPath(); ctx.roundRect(-26, -286, 52, 38, 8); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(-24, -244, 48, 16); // тень от полей
+  ctx.fillStyle = 'rgba(230,232,236,.85)'; ctx.fillRect(-12, -236, 6, 3); ctx.fillRect(6, -236, 6, 3); // глаза
+  if (jarRgb) { ctx.fillStyle = '#5d6066'; ctx.beginPath(); ctx.roundRect(28, -160, 16, 80, 8); ctx.fill(); jar(40, -66, .32, jarRgb, jarK, t, false); }
+  ctx.restore();
+}
+SH.sky = (u, d, t) => {
+  camera(lerp(1.0, 1.08, u / d), 0, 0);
+  const li0 = segLines(CUR)[0], tw = wordIn(li0 + 1, 'синий'), p = sstep(tw - .1, tw + 1.3, t);
+  ctx.fillStyle = skyFill(0, 1300, SKY_GRAY); ctx.fillRect(-200, -200, W + 400, 1500);
+  // синий остаётся ниже линии стирания
+  const yCut = -200 + p * 1700;
+  ctx.save(); ctx.beginPath(); ctx.rect(-200, yCut, W + 400, 1700); ctx.clip();
+  ctx.fillStyle = skyFill(0, 1300, SKY_BLUE); ctx.fillRect(-200, -200, W + 400, 1500); ctx.restore();
+  if (p > 0 && p < 1) { const g = ctx.createLinearGradient(0, yCut - 90, 0, yCut + 30); g.addColorStop(0, 'rgba(160,165,170,0)'); g.addColorStop(1, 'rgba(160,165,170,.9)'); ctx.fillStyle = g; ctx.fillRect(-200, yCut - 90, W + 400, 120); }
+  clouds(t, 160);
+  city(97, 1250, 250, 600, 46, 0, .2);
+  ctx.fillStyle = '#55595f'; ctx.fillRect(-200, 1250, W + 400, 900);
+  // дома по бокам, перспектива вверх
+  ctx.fillStyle = '#4c5056'; ctx.beginPath(); ctx.moveTo(-200, -200); ctx.lineTo(260, 320); ctx.lineTo(300, H + 200); ctx.lineTo(-200, H + 200); ctx.fill();
+  ctx.fillStyle = '#3e4247'; ctx.beginPath(); ctx.moveTo(W + 200, -200); ctx.lineTo(820, 360); ctx.lineTo(780, H + 200); ctx.lineTo(W + 200, H + 200); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.12)';
+  for (let i = 0; i < 9; i++) { const yy = 420 + i * 150; ctx.fillRect(60, yy, 120, 70 - i); ctx.fillRect(880, yy + 30, 110, 70 - i); }
+  girl(540, 1780, 3.2, 'back', 0, { walk: 0, wind: .3, t, pal: BOY });
+};
+SH.people = (u, d, t, li) => {
+  const li0 = segLines(CUR)[0], focus = li > li0 ? easeInOut(clamp((t - TL.lines[li].start + .12) / 1.2)) : 0;
+  camera(lerp(1.0, 1.5, focus), 0, lerp(0, -170, focus));
+  ctx.fillStyle = skyFill(0, 900, SKY_GRAY); ctx.fillRect(-200, -200, W + 400, 1200);
+  city(31, 1000, 300, 720, 42, t * 6, .2);
+  city(37, 1100, 200, 500, 34, t * 14, .15);
+  ctx.fillStyle = '#585c62'; ctx.fillRect(-200, 1100, W + 400, 900);
+  ctx.fillStyle = '#4a4e54'; ctx.fillRect(-200, 1100, W + 400, 14);
+  const r = rng(41);
+  for (let i = 0; i < 9; i++) {
+    const dir = r() > .5 ? 1 : -1, sp = 70 + r() * 60, y = 1300 + r() * 380, s = 1.5 + (y - 1300) / 380 * 1.1;
+    const x = ((r() * 1600 + dir * t * sp) % 1600 + 1600) % 1600 - 260;
+    if (Math.abs(x - 540) < 120 && y > 1450) continue;
+    girl(x, y, s, 'side', t * 8 + i, { dir, t, pal: grayPal(r() * 3), wind: .2 });
+  }
+  girl(540, 1560, 2.6, 'back', 0, { walk: 0, wind: .2, t, pal: BOY });
+};
+SH.jar = (u, d, t) => {
+  camera(lerp(1.0, 1.12, easeInOut(u / d)), 0, 0);
+  ctx.fillStyle = '#1d1f23'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  ctx.fillStyle = '#2c2f34'; ctx.fillRect(-200, 1180, W + 400, 900);
+  ctx.fillStyle = '#3b3e44'; ctx.fillRect(-200, 1180, W + 400, 24);
+  jar(540, 1190, 3.4, '70,150,255', 1, t);
+};
+SH.stranger = (u, d, t) => {
+  camera(lerp(1.0, 1.06, u / d), 0, 0);
+  ctx.fillStyle = skyFill(0, 1200, ['#55575b', '#7b7d80']); ctx.fillRect(-200, -200, W + 400, 1500);
+  city(53, 1150, 400, 900, 30, 0, .3);
+  ctx.fillStyle = '#3b3d41'; ctx.fillRect(-200, 1150, W + 400, 900);
+  // фонарь улицы
+  ctx.fillStyle = '#2a2b2e'; ctx.fillRect(840, 500, 14, 700); ctx.fillRect(800, 500, 90, 14);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(820, 530, 380, 'rgba(230,230,220,A)', .35); ctx.restore();
+  strangerFig(430, 1420, 2.6, '70,150,255', .9, t);
+  girl(700, 1430, 1.8, 'side', 0, { dir: -1, walk: 0, t, pal: BOY, wind: .3 });
+  rain(t, .9, 19);
+  // флешбэк: сепия и мерцание плёнки
+  ctx.fillStyle = `rgba(110,90,60,${.18 + .03 * Math.sin(t * 40)})`; ctx.fillRect(-200, -200, W + 400, H + 400);
+  ctx.save(); ctx.font = '600 38px Osw'; ctx.letterSpacing = '8px'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(235,225,205,.85)'; ctx.fillText('ТРИ ГОДА НАЗАД', W / 2, 330); ctx.restore(); ctx.letterSpacing = '0px';
+};
+SH.swatch = (u, d, t) => {
+  camera(1, 0, 0);
+  ctx.fillStyle = '#6f7378'; ctx.fillRect(0, 0, W, H);
+  const items = [['СИНИЙ', null, 330, 470], ['КРАСНЫЙ', '#e23b3b', 750, 470], ['ЖЁЛТЫЙ', '#f2c230', 330, 860], ['ЗЕЛЁНЫЙ', '#3fa65a', 750, 860]];
+  const idx = segLines(CUR), lastL = TL.lines[idx[idx.length - 1]], pulse = t > lastL.start ? 1 + .05 * Math.sin(t * 6) : 1;
+  items.forEach(([name, col, x, y], i) => {
+    let k = 1;
+    if (i > 0) { const L = idx.map(j => TL.lines[j]).find(L => L.swatch === i); k = L ? easeOut(clamp((t - L.start + .05) / .35)) : 1; }
+    if (k <= 0) return;
+    ctx.save(); ctx.translate(x, y); ctx.scale(k * (i ? pulse : 1), k * (i ? pulse : 1));
+    if (col) { ctx.shadowColor = col; ctx.shadowBlur = 50; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 135, 0, TAU); ctx.fill(); ctx.shadowBlur = 0; }
+    else { ctx.setLineDash([18, 14]); ctx.strokeStyle = 'rgba(230,232,235,.55)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, 135, 0, TAU); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.font = '600 44px Osw'; ctx.textAlign = 'center'; ctx.fillStyle = col ? '#fff' : 'rgba(230,232,235,.55)'; ctx.fillText(name, 0, 200);
+    if (!col) { ctx.strokeStyle = 'rgba(230,232,235,.55)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-80, 186); ctx.lineTo(80, 186); ctx.stroke(); }
+    ctx.restore();
+  });
+};
+SH.walk = (u, d, t) => {
+  camera(1.02, 0, 0);
+  ctx.fillStyle = skyFill(0, 900, SKY_GRAY); ctx.fillRect(-200, -200, W + 400, 1200);
+  city(61, 1000, 350, 800, 44, t * 40, .2);
+  city(67, 1080, 200, 520, 35, t * 90, .15);
+  ctx.fillStyle = '#5a5e64'; ctx.fillRect(-200, 1080, W + 400, 900);
+  const sc = t * 160;
+  // цветные акценты, проплывающие мимо
+  const props = [[300, 'apples'], [900, 'tree'], [1500, 'taxi'], [2100, 'umbrella']];
+  for (const [px, kind] of props) {
+    const x = ((px - sc) % 2400 + 2400) % 2400 - 300, y = 1300;
+    if (kind === 'apples') { ctx.fillStyle = '#6a5d4e'; ctx.fillRect(x - 90, y - 60, 180, 90); ctx.fillStyle = '#e23b3b'; for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.arc(x - 70 + (i % 5) * 34, y - 66 - Math.floor(i / 5) * 26, 16, 0, TAU); ctx.fill(); } }
+    if (kind === 'tree') { ctx.fillStyle = '#4a4036'; ctx.fillRect(x - 12, y - 200, 24, 200); ctx.fillStyle = '#3fa65a'; for (const [a, b, r] of [[0, -260, 110], [-70, -200, 80], [70, -210, 85]]) { ctx.beginPath(); ctx.arc(x + a, y + b, r, 0, TAU); ctx.fill(); } }
+    if (kind === 'taxi') { ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.roundRect(x - 150, y - 90, 300, 80, 18); ctx.fill(); ctx.beginPath(); ctx.roundRect(x - 90, y - 140, 170, 60, 16); ctx.fill(); ctx.fillStyle = '#9fb3c4'; ctx.fillRect(x - 76, y - 130, 66, 40); ctx.fillRect(x, y - 130, 66, 40); ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(x - 90, y - 8, 28, 0, TAU); ctx.arc(x + 90, y - 8, 28, 0, TAU); ctx.fill(); }
+    if (kind === 'umbrella') { ctx.fillStyle = '#e23b3b'; ctx.beginPath(); ctx.arc(x, y - 210, 110, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#333'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, y - 210); ctx.lineTo(x, y - 30); ctx.stroke(); }
+  }
+  girl(540, 1500, 2.8, 'side', t * 9, { t, pal: BOY, wind: .5 });
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(548, 1500 - 2.8 * 130, 140, 'rgba(70,150,255,A)', .55 + .1 * Math.sin(t * 4)); ctx.restore();
+};
+SH.roof = (u, d, t) => {
+  camera(lerp(1.0, 1.1, easeInOut(u / d)), 0, 0);
+  ctx.fillStyle = skyFill(0, 1000, ['#9a9a96', '#d2d0c8']); ctx.fillRect(-200, -200, W + 400, 1300);
+  city(71, 1020, 120, 420, 58, 0, .1); city(73, 1120, 200, 560, 48, 0, .12); city(79, 1260, 260, 700, 38, 0, .14);
+  ctx.fillStyle = '#2c2e31'; ctx.fillRect(-200, 1420, W + 400, 700);
+  ctx.fillStyle = 'rgba(120,105,80,.18)'; ctx.fillRect(-200, -200, W + 400, H + 400); // «старое фото»
+  girl(540, 1440, 3.4, 'back', 0, { walk: 0, t, pal: BOY, wind: .6 });
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(610, 1440 - 3.4 * 100, 130, 'rgba(70,150,255,A)', .5); ctx.restore();
+};
+SH.open = (u, d, t) => {
+  camera(lerp(1.0, 1.15, easeInOut(u / d)), 0, 0);
+  ctx.fillStyle = '#2a2c30'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  const burst = sstep(d - .7, d, u);
+  ctx.save(); ctx.translate(540, 1160); ctx.rotate(Math.sin(u * 3) * .03);
+  jar(0, 0, 3.6, '70,150,255', 1 + burst * 2, t, true);
+  ctx.restore();
+  hand(300, 640 + Math.sin(u * 5) * 6, 1.6, .2, .3);
+  hand(800, 640 - Math.sin(u * 5) * 6, 1.6, Math.PI - .2, .3);
+  if (burst > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(540, 600, 900 * burst + 200, 'rgba(120,190,255,A)', burst); ctx.restore(); }
+  return burst * .8;
+};
+SH.skyret = (u, d, t, li) => {
+  const li0 = segLines(CUR)[0];
+  if (li === li0) {
+    camera(lerp(1.0, .92, easeOut(u / 3)), 0, 0);
+    ctx.fillStyle = skyFill(0, 1000, SKY_GRAY); ctx.fillRect(-200, -200, W + 400, 1300);
+    const R = easeOut(clamp(u / 2.2)) * 2600;
+    ctx.save(); ctx.beginPath(); ctx.arc(600, 1100, R, 0, TAU); ctx.clip();
+    ctx.fillStyle = skyFill(0, 1000, SKY_BLUE); ctx.fillRect(-200, -200, W + 400, 1300); clouds(t, 120); ctx.restore();
+    city(71, 1020, 120, 420, 58, 0, .1); city(73, 1120, 200, 560, 48, 0, .12); city(79, 1260, 260, 700, 38, 0, .14);
+    ctx.fillStyle = '#2c2e31'; ctx.fillRect(-200, 1420, W + 400, 700);
+    girl(540, 1440, 3.4, 'back', 0, { walk: 0, t, pal: BOY, wind: .8 });
+    return Math.max(0, 1 - u / .3) * .7;
+  }
+  camera(lerp(1.0, 1.06, u / d), 0, 0);
+  ctx.fillStyle = skyFill(0, 1000, SKY_BLUE); ctx.fillRect(-200, -200, W + 400, 1300); clouds(t, 120);
+  city(83, 1050, 300, 700, 44, 0, .2);
+  ctx.fillStyle = '#5a5e64'; ctx.fillRect(-200, 1050, W + 400, 900);
+  const r = rng(87);
+  for (let i = 0; i < 12; i++) { const x = 60 + i * 88 + r() * 30, y = 1250 + r() * 420, s = 1.4 + (y - 1250) / 420 * 1.2; girl(x, y, s, 'back', 0, { walk: 0, t, pal: grayPal(r() * 3), wind: .2 }); }
+};
+SH.traffic = (u, d, t) => {
+  camera(lerp(1.0, 1.08, u / d), 0, 0);
+  ctx.fillStyle = skyFill(0, H, SKY_BLUE); ctx.fillRect(-200, -200, W + 400, H + 400); clouds(t, 200, .8);
+  const idx = segLines(CUR), tg = wordIn(idx[0], 'погас');
+  const off = sstep(tg, tg + .6, t) * (t < tg + .4 ? (Math.sin(t * 60) > 0 ? 1 : .3) : 1);
+  ctx.fillStyle = '#2b2d31'; ctx.fillRect(500, 1150, 80, 900);
+  ctx.fillStyle = '#26282c'; ctx.beginPath(); ctx.roundRect(370, 380, 340, 820, 50); ctx.fill();
+  const lights = [['226,59,59', 560, 1 - off], ['242,194,48', 790, 0], ['63,166,90', 1020, 0]];
+  for (const [rgb, y, on] of lights) {
+    ctx.fillStyle = on > .02 ? `rgba(${rgb},${.35 + .65 * on})` : '#5a5d62';
+    ctx.beginPath(); ctx.arc(540, y, 95, 0, TAU); ctx.fill();
+    if (rgb.startsWith('226') && off > 0) { ctx.fillStyle = `rgba(110,113,118,${off})`; ctx.beginPath(); ctx.arc(540, y, 95, 0, TAU); ctx.fill(); }
+    if (on > .02) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(540, y, 260, `rgba(${rgb},A)`, .5 * on); ctx.restore(); }
+    ctx.fillStyle = '#1b1c1f'; ctx.beginPath(); ctx.ellipse(540, y - 80, 110, 30, 0, Math.PI, 0); ctx.fill();
+  }
+};
+SH.behind = (u, d, t, li) => {
+  const idx = segLines(CUR), turn = TL.lines[idx[2]] ? TL.lines[idx[2]].start : 1e9;
+  const turned = t > turn ? easeInOut(clamp((t - turn) / .6)) : 0;
+  camera(lerp(1.0, 1.12, u / d), lerp(0, 120, turned), 0);
+  ctx.fillStyle = skyFill(0, 1000, SKY_BLUE); ctx.fillRect(-200, -200, W + 400, 1300); clouds(t, 120);
+  city(91, 1080, 260, 640, 46, 0, .2);
+  ctx.fillStyle = '#55595f'; ctx.fillRect(-200, 1080, W + 400, 900);
+  const jl = TL.lines[idx[3]], jk = jl ? sstep(wordIn(idx[3], 'красн') - .2, wordIn(idx[3], 'красн') + .4, t) : 0;
+  strangerFig(330, 1540, lerp(2.4, 2.9, turned), '226,59,59', jk, t);
+  girl(lerp(820, 760, turned), 1700, 3.6, turned > .5 ? 'side' : 'back', 0, { walk: 0, dir: -1, t, pal: BOY, wind: .3 });
+};
+
 // какой кадр на какой реплике
 const SHOT_BY_LINE = ['flare', 'flare', 'window', 'window', 'bed', 'bed', 'door', 'ships', 'ships', 'spiral', 'spiral', 'climb', 'face', 'face', 'climb', 'climb', 'step200', 'wall', 'wall', 'breath', 'top', 'top', 'eye', 'pupil'];
 // переход в кадр: cut | fade
-const ENTER = { shout: 'cut', bigword: 'cut', eyelids: 'cut', hands: 'fade', lantern: 'cut', blink: 'cut', journal: 'fade', page: 'cut', aerial: 'fade', choice: 'fade', window: 'fade', bed: 'fade', door: 'fade', ships: 'fade', spiral: 'fade', climb: 'cut', face: 'cut', step200: 'cut', wall: 'cut', breath: 'fade', top: 'fade', eye: 'cut', pupil: 'cut', title: 'cut' };
+const ENTER = { sky: 'cut', people: 'fade', jar: 'cut', stranger: 'fade', swatch: 'cut', walk: 'fade', roof: 'fade', open: 'cut', skyret: 'cut', traffic: 'cut', behind: 'cut', shout: 'cut', bigword: 'cut', eyelids: 'cut', hands: 'fade', lantern: 'cut', blink: 'cut', journal: 'fade', page: 'cut', aerial: 'fade', choice: 'fade', window: 'fade', bed: 'fade', door: 'fade', ships: 'fade', spiral: 'fade', climb: 'cut', face: 'cut', step200: 'cut', wall: 'cut', breath: 'fade', top: 'fade', eye: 'cut', pupil: 'cut', title: 'cut' };
 let SEGS = [];
 function buildSegs() {
   SEGS = [];
@@ -1165,6 +1386,7 @@ window.setup = async function (tl) {
     SHAKES = [];
     TL.lines.forEach((L, i) => {
       if (L.bigword) SHAKES.push([L.start - .1, 24, 3.5, 1.2]);
+      if (L.shake) SHAKES.push([L.start - .1, L.shake, 4, 1.0]);
       if (L.shot === 'blink' && L.words.some(w => w.w.toLowerCase().includes('моргнул'))) SHAKES.push([wordIn(i, 'моргнул') + .25, 8, 4, .8]);
       if (L.shot === 'lantern') SHAKES.push([wordIn(i, 'зажгл'), 5, 5, .6]);
     });

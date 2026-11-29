@@ -26,7 +26,14 @@ def load_custom(i):
             subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f, "-ac", "1", "-ar", str(SR), wav], check=True)
             a, _ = sf.read(wav, dtype="float32"); os.remove(wav)
             idx = np.where(np.abs(a) > 0.01)[0]
-            return a[max(0, idx[0] - 480): idx[-1] + 2400]
+            a = a[max(0, idx[0] - 480): idx[-1] + 2400]
+            # выравнивание громкости реплики (шёпот не должен тонуть): RMS активной речи → цель
+            act = a[np.abs(a) > 0.02]
+            rms = np.sqrt(np.mean(act ** 2)) if len(act) else 0.1
+            g = min(4.0, 0.12 / (rms + 1e-9))
+            a = a * g
+            pk = np.abs(a).max()
+            return a / pk * 0.95 if pk > 0.95 else a
     return None
 
 def synth(text, path):

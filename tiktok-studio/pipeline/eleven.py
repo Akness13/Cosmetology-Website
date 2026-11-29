@@ -23,10 +23,10 @@ KEY = os.environ.get("ELEVENLABS_API_KEY", "proxy-injected")  # прокси з�
 out = os.path.join(ep, "voice"); os.makedirs(out, exist_ok=True)
 tmpd = os.path.join(ep, "build", "takes"); os.makedirs(tmpd, exist_ok=True)
 
-def tts(text, path):
+def tts(text, path, voice=None):
     body = json.dumps({"text": text, "model_id": MODEL, "voice_settings": {"stability": STAB}}).encode()
     req = urllib.request.Request(
-        f"https://api.elevenlabs.io/v1/text-to-speech/{VOICE}?output_format=mp3_44100_128",
+        f"https://api.elevenlabs.io/v1/text-to-speech/{voice or VOICE}?output_format=mp3_44100_128",
         data=body, headers={"xi-api-key": KEY, "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=120) as r, open(path, "wb") as f:
@@ -50,7 +50,7 @@ for i, L in enumerate(cfg["lines"]):
     takes = []
     for k in range(TAKES):
         p = os.path.join(tmpd, f"{i + 1:02d}_{k}.mp3")
-        tts(say, p)
+        tts(say, p, L.get("voice_id"))
         d = speech_dur(p)
         takes.append((p, d))
     # ожидаемая длительность: ~11 символов/с для медленного повествования, минимум 0.6 с
