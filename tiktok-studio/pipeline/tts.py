@@ -92,14 +92,19 @@ sf.write(os.path.join(out, "voice.wav"), track, SR)
 # сцены: время начала каждой сцены = начало её первой реплики
 scenes = []
 for L in lines:
+    L.setdefault("scene", L.get("shot"))
     if not scenes or scenes[-1]["name"] != L["scene"]:
         scenes.append({"name": L["scene"], "start": L["start"]})
 for a, b in zip(scenes, scenes[1:]): a["end"] = b["start"]
 scenes[-1]["end"] = lines[-1]["end"] + 0.5
-# финальная карточка
-scenes.append({"name": "title", "start": scenes[-1]["end"], "end": total})
+# финальная карточка (или финал-выбор, который тянется до конца ролика)
+if cfg.get("end") == "choice":
+    scenes[-1]["end"] = total
+else:
+    scenes.append({"name": "title", "start": scenes[-1]["end"], "end": total})
 
 json.dump({"title": cfg["title"], "episode": cfg["episode"], "duration": round(total, 3),
+           "end": cfg.get("end", "title"), "tag": cfg.get("tag"), "choice": cfg.get("choice"),
            "lines": lines, "scenes": scenes},
           open(os.path.join(out, "timeline.json"), "w", encoding="utf-8"),
           ensure_ascii=False, indent=1)
