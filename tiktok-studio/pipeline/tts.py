@@ -111,7 +111,7 @@ else:
     scenes.append({"name": "title", "start": scenes[-1]["end"], "end": total})
 
 json.dump({"title": cfg["title"], "episode": cfg["episode"], "duration": round(total, 3),
-           "end": cfg.get("end", "title"), "tag": cfg.get("tag"), "choice": cfg.get("choice"),
+           "end": cfg.get("end", "title"), "tag": cfg.get("tag"), "choice": cfg.get("choice"), "voted": cfg.get("voted"),
            "lines": lines, "scenes": scenes},
           open(os.path.join(out, "timeline.json"), "w", encoding="utf-8"),
           ensure_ascii=False, indent=1)
