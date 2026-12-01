@@ -25,6 +25,13 @@ async function grab(page, t) {
 
 (async () => {
   const browser = await chromium.launch({ args: ['--disable-gpu-vsync', '--force-color-profile=srgb'] });
+  if (process.argv.includes('--cover')) {
+    const { page } = await openPage(browser);
+    await page.evaluate(() => window.renderCover());
+    const b64 = await page.evaluate(() => document.getElementById('c').toDataURL('image/png').slice(22));
+    fs.writeFileSync(path.join(ep, 'build/cover.png'), Buffer.from(b64, 'base64'));
+    console.log('cover.png'); await browser.close(); return;
+  }
   if (preview) {
     const { page, segs } = await openPage(browser);
     console.log(segs);

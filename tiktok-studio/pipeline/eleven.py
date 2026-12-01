@@ -6,7 +6,7 @@ python3 eleven.py <папка серии> [--takes 2] [--only 3,7] [--force]
 Текст для озвучки — поле "say" реплики (с эмоциональными пометками [whispers] и т.п.),
 иначе "text". Субтитры всегда строятся по "text".
 """
-import json, os, subprocess, sys, urllib.request, urllib.error
+import json, os, re, subprocess, sys, urllib.request, urllib.error
 
 ep = sys.argv[1]
 arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
@@ -23,8 +23,20 @@ KEY = os.environ.get("ELEVENLABS_API_KEY", "proxy-injected")  # прокси з�
 out = os.path.join(ep, "voice"); os.makedirs(out, exist_ok=True)
 tmpd = os.path.join(ep, "build", "takes"); os.makedirs(tmpd, exist_ok=True)
 
-def tts(text, path, voice=None):
-    body = json.dumps({"text": text, "model_id": MODEL, "voice_settings": {"stability": STAB}}).encode()
+V2 = not MODEL.startswith("eleven_v3")
+def clean(x):  # v2 не понимает [пометки] — убираем, интонацию задаёт пунктуация
+    return re.sub(r"\s+", " ", re.sub(r"\[[^\]]*\]", "", x)).strip()
+def tts(text, path, voice=None, prev="", nxt=""):
+    vs = {"stability": STAB}
+    if V2:
+        text = clean(text)
+        vs.update({"similarity_boost": el.get("similarity", 0.8), "style": el.get("style", 0.15),
+                   "use_speaker_boost": True, "speed": el.get("speed", 0.95)})
+    payload = {"text": text, "model_id": MODEL, "voice_settings": vs}
+    if V2:
+        if prev: payload["previous_text"] = clean(prev)
+        if nxt: payload["next_text"] = clean(nxt)
+    body = json.dumps(payload).encode()
     req = urllib.request.Request(
         f"https://api.elevenlabs.io/v1/text-to-speech/{voice or VOICE}?output_format=mp3_44100_128",
         data=body, headers={"xi-api-key": KEY, "Content-Type": "application/json"})
@@ -50,7 +62,11 @@ for i, L in enumerate(cfg["lines"]):
     takes = []
     for k in range(TAKES):
         p = os.path.join(tmpd, f"{i + 1:02d}_{k}.mp3")
-        tts(say, p, L.get("voice_id"))
+        lines = cfg["lines"]; vid = L.get("voice_id")
+        same = lambda j: 0 <= j < len(lines) and lines[j].get("voice_id") == vid
+        prev = lines[i - 1].get("say", lines[i - 1]["text"]) if same(i - 1) else ""
+        nxt = lines[i + 1].get("say", lines[i + 1]["text"]) if same(i + 1) else ""
+        tts(say, p, vid, prev, nxt)
         d = speech_dur(p)
         takes.append((p, d))
     # ожидаемая длительность: ~11 символов/с для медленного повествования, минимум 0.6 с

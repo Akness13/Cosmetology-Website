@@ -67,10 +67,12 @@ def process(a):
     a = sosfilt(butter(2, 90, "hp", fs=SR, output="sos"), a)
     pres = sosfilt(butter(2, [2500, 6000], "bp", fs=SR, output="sos"), a)
     a = a + (0.06 if USED_CUSTOM else 0.25) * pres
+    if USED_CUSTOM:  # немного тепла в низах
+        a = a + 0.12 * sosfilt(butter(2, 260, "lp", fs=SR, output="sos"), a)
     # мягкий компрессор по огибающей
     env = np.sqrt(np.convolve(a * a, np.ones(960) / 960, "same")) + 1e-6
     thr = 0.08
-    gain = np.where(env > thr, (thr / env) ** 0.45, 1.0)
+    gain = np.where(env > thr, (thr / env) ** (0.28 if USED_CUSTOM else 0.45), 1.0)
     a = a * gain
     return a / (np.abs(a).max() + 1e-9) * 0.89
 
@@ -111,7 +113,7 @@ else:
     scenes.append({"name": "title", "start": scenes[-1]["end"], "end": total})
 
 json.dump({"title": cfg["title"], "episode": cfg["episode"], "duration": round(total, 3),
-           "end": cfg.get("end", "title"), "tag": cfg.get("tag"), "choice": cfg.get("choice"), "voted": cfg.get("voted"),
+           "end": cfg.get("end", "title"), "tag": cfg.get("tag"), "choice": cfg.get("choice"), "voted": cfg.get("voted"), "cover": cfg.get("cover"), "season": cfg.get("season"), "number": cfg.get("number"),
            "lines": lines, "scenes": scenes},
           open(os.path.join(out, "timeline.json"), "w", encoding="utf-8"),
           ensure_ascii=False, indent=1)
