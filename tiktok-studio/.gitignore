@@ -1,3 +1,4 @@
-build/
-*.mp4
 !videos/*.mp4
+*.mp4
+_compile/
+build/
