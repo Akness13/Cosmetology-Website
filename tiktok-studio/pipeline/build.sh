@@ -11,8 +11,8 @@ if python3 -c "import json,sys; sys.exit(0 if 'cover' in json.load(open('$EP/scr
   # обложка: отдельный PNG + первые 2 кадра видео (зритель не замечает, в TikTok выбирается обложкой)
   node "$HERE/render.js" "$EP" --cover
   cp "$EP/build/cover.png" "$EP/${NAME}_cover.png"
-  ffmpeg -v error -y -loop 1 -framerate 30 -t 0.0667 -i "$EP/build/cover.png" -i "$EP/build/video.mp4" -i "$EP/build/mix.wav" \
-    -filter_complex "[0:v]format=yuv420p,setsar=1[c];[1:v]setsar=1[m];[c][m]concat=n=2:v=1:a=0[v];[2:a]adelay=67|67,loudnorm=I=-14:TP=-1.5:LRA=11[a]" \
+  ffmpeg -v error -y -loop 1 -framerate 30 -t 0.1 -i "$EP/build/cover.png" -i "$EP/build/video.mp4" -i "$EP/build/mix.wav" \
+    -filter_complex "[0:v]format=yuv420p,setsar=1[c];[1:v]setsar=1[m];[c][m]concat=n=2:v=1:a=0[v];[2:a]adelay=100|100,loudnorm=I=-14:TP=-1.5:LRA=11[a]" \
     -map "[v]" -map "[a]" -c:v libx264 -preset slow -crf 19 -profile:v high -pix_fmt yuv420p -movflags +faststart \
     -ar 48000 -c:a aac -b:a 256k "$EP/$NAME.mp4"
 else
