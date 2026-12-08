@@ -1,0 +1,1 @@
+asplit=2[a][b];[a]rubberband=pitch=0.68:formant=preserved,volume=1.1[v];[b]rubberband=pitch=0.5:formant=shifted,lowpass=f=900,volume=0.45[sub];[v][sub]amix=inputs=2:normalize=0,afreqshift=shift=-8,highpass=f=45,acompressor=threshold=-24dB:ratio=3:attack=10:release=120,alimiter=limit=0.9
