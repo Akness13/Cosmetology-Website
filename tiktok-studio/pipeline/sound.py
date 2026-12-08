@@ -42,6 +42,7 @@ def stereo(x, pan=0.0):
     return np.stack([x * l, x * r], 1)
 def place(bus, st, sig):
     s = T(st)
+    if s < 0: sig = sig[-s:]; s = 0
     if s >= len(bus): return
     e = min(len(bus), s + len(sig)); bus[s:e] += sig[:e - s]
 def noise(n): return rng.standard_normal(n).astype(np.float32)

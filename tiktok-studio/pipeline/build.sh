@@ -6,6 +6,11 @@ EP="$1"; HERE="$(cd "$(dirname "$0")" && pwd)"
 NAME="$(basename "$(dirname "$EP")")_$(basename "$EP")"
 python3 "$HERE/tts.py" "$EP"
 node "$HERE/render.js" "$EP" --workers "${WORKERS:-4}"
+POST=$(python3 -c "import json; print(json.load(open('$EP/script.json')).get('post',''))")
+if [ -n "$POST" ]; then  # кинопостобработка: свечение, цвет, зерно
+  ffmpeg -v error -y -i "$EP/build/video.mp4" -filter_complex "$(python3 "$HERE/post.py" "$POST")" -c:v libx264 -preset medium -crf 14 -pix_fmt yuv420p "$EP/build/video_post.mp4"
+  mv "$EP/build/video_post.mp4" "$EP/build/video.mp4"
+fi
 if [ -f "$EP/sound.py" ]; then python3 "$EP/sound.py" "$EP"; else python3 "$HERE/sound.py" "$EP"; fi
 if python3 -c "import json,sys; sys.exit(0 if 'cover' in json.load(open('$EP/script.json')) else 1)"; then
   # обложка: отдельный PNG + первые 2 кадра видео (зритель не замечает, в TikTok выбирается обложкой)
