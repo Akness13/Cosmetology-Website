@@ -55,9 +55,12 @@ def speech_dur(path):
 
 for i, L in enumerate(cfg["lines"]):
     if ONLY and i not in ONLY: continue
+    if L.get("silent"): continue  # беззвучный кадр (SMS, надпись)
     dst = os.path.join(out, f"{i + 1:02d}.mp3")
     if os.path.exists(dst) and not FORCE: continue
     say = L.get("say", L["text"])
+    for w, acc in cfg.get("stress", {}).items():  # словарь ударений: знак ударения после гласной
+        say = re.sub(r"(?<![\w\u0301])" + re.escape(w) + r"(?![\w\u0301])", lambda m: (acc[0].upper() + acc[1:]) if m.group(0)[0].isupper() else acc, say, flags=re.IGNORECASE)
     chars = len(L["text"])
     takes = []
     for k in range(TAKES):

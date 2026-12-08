@@ -81,6 +81,11 @@ t = cfg.get("lead_in", 0.3)
 clips, lines = [], []
 tmp = os.path.join(out, "_l.wav")
 for i, L in enumerate(cfg["lines"]):
+    if L.get("silent"):  # беззвучный кадр: только пауза нужной длины, без субтитров
+        d = L.get("hold", 2.5)
+        lines.append({**L, "i": i, "start": round(t, 3), "end": round(t + d, 3), "words": []})
+        t += d + L.get("pause", 0.2)
+        continue
     a = load_custom(i)
     if a is None: a = synth(L["text"], tmp)
     else: USED_CUSTOM = True
