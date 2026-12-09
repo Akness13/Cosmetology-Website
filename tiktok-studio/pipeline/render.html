@@ -666,7 +666,7 @@ function drawEye(cx, cy, w, h, open, pupil, t, glowK = 1) {
   // радужка
   const IR = h * .95;
   const ig = ctx.createRadialGradient(cx, cy, IR * .1, cx, cy, IR);
-  ig.addColorStop(0, '#fff3c0'); ig.addColorStop(.35, '#ffb733'); ig.addColorStop(.75, '#b45a12'); ig.addColorStop(.93, '#3a1606'); ig.addColorStop(1, '#1a0a03');
+  const IC = EYE_IRIS || ['#fff3c0', '#ffb733', '#b45a12', '#3a1606', '#1a0a03']; IC.forEach((c, i) => ig.addColorStop([0, .35, .75, .93, 1][i], c));
   ctx.fillStyle = ig; ctx.beginPath(); ctx.arc(cx, cy, IR, 0, TAU); ctx.fill();
   ctx.strokeStyle = 'rgba(255,230,160,.35)'; ctx.lineWidth = 3;
   for (let i = 0; i < 90; i++) { const a = i / 90 * TAU + r() * .05, r0 = IR * (.3 + r() * .15), r1 = IR * (.75 + r() * .2); ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke(); }
@@ -1359,6 +1359,7 @@ SH.tower = (u, d, t) => {
 
 // ======================= Серии 3: общие + «Маяк» + «Цвет» =======================
 let EYE_SKIN = '#2a1712';
+let EYE_IRIS = null;
 function hexRgb(h) { const n = parseInt(h.slice(1), 16); return `${n >> 16 & 255},${n >> 8 & 255},${n & 255}`; }
 SH.voted = (u, d, t) => {
   camera(1, 0, 0);
@@ -2390,6 +2391,7 @@ SH.door = (u, d, t, li) => {
 };
 
 // ======================= «Мама дома» =======================
+let PHONE_FROM = 'Мама';
 const MAMA = { coat: '#b9a58a', coat2: '#9c8a71', skin: '#e3cbb6', hair: '#3b2a20', bag: '#f2f0ea', logo: '#c7372f' };
 function momFront(cx, base, s, t, opt = {}) {
   const tilt = opt.tilt || 0, smile = opt.smile ?? 1, stare = opt.stare ?? 1;
@@ -2460,8 +2462,8 @@ function phoneUI(t, msgs, newIdx, typing) {
   ctx.fillStyle = '#0b0b0e'; ctx.beginPath(); ctx.roundRect(150, 260, 780, 1400, 70); ctx.fill();
   ctx.fillStyle = '#16161c'; ctx.beginPath(); ctx.roundRect(170, 280, 740, 1360, 56); ctx.fill();
   ctx.fillStyle = '#1f1f27'; ctx.fillRect(170, 330, 740, 140);
-  ctx.fillStyle = '#c98b6b'; ctx.beginPath(); ctx.arc(250, 400, 40, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '600 40px Osw'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('М', 250, 402);
-  ctx.textAlign = 'left'; ctx.font = '600 46px Osw'; ctx.fillText('Мама', 310, 385); ctx.font = '600 28px Osw'; ctx.fillStyle = typing ? '#6fc3ff' : 'rgba(255,255,255,.5)'; ctx.fillText(typing ? 'печатает…' : 'была в сети недавно', 310, 430);
+  ctx.fillStyle = PHONE_FROM === 'Мама' ? '#c98b6b' : '#5a6070'; ctx.beginPath(); ctx.arc(250, 400, 40, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '600 40px Osw'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(PHONE_FROM === 'Мама' ? 'М' : '?', 250, 402);
+  ctx.textAlign = 'left'; ctx.font = '600 46px Osw'; ctx.fillText(PHONE_FROM, 310, 385); ctx.font = '600 28px Osw'; ctx.fillStyle = typing ? '#6fc3ff' : 'rgba(255,255,255,.5)'; ctx.fillText(typing ? 'печатает…' : 'была в сети недавно', 310, 430);
   ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '600 30px Osw'; ctx.textAlign = 'center'; ctx.fillText('23:01', 540, 310);
   let y = 1290; ctx.font = '600 56px Osw'; ctx.textAlign = 'left';
   const bubbles = [];
@@ -2480,9 +2482,11 @@ SH.sms = (u, d, t) => {
   camera(lerp(1.0, 1.05, u / d), 0, 0);
   ctx.fillStyle = '#05060a'; ctx.fillRect(-200, -200, W + 400, H + 400);
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(540, 960, 1100, 'rgba(120,160,255,A)', .22); ctx.restore();
-  const all = TL.lines.filter(L => L.sms), idx = all.findIndex(L => L === TL.lines[CUR.li]);
-  const typing = u < .7, msgs = all.slice(0, idx + (typing ? 0 : 1)).map(L => L.sms);
-  const L = TL.lines[CUR.li]; if (L.buzz && u < .35) ctx.translate(Math.sin(u * 120) * 6, 0);
+  const me = TL.lines[lineAt(t)].sms ? TL.lines[lineAt(t)] : TL.lines[CUR.li];
+  PHONE_FROM = me.from === 'unknown' ? '+7 913 ··· 42 17' : 'Мама';
+  const all = TL.lines.filter(L => L.sms && (L.from || '') === (me.from || '')), idx = all.findIndex(L => L === me);
+  const lu = t - me.start, typing = lu < .7, msgs = all.slice(0, idx + (typing ? 0 : 1)).map(L => L.sms);
+  if (me.buzz && lu < .35) ctx.translate(Math.sin(lu * 120) * 6, 0);
   phoneUI(t, msgs, typing ? -1 : msgs.length - 1, typing);
   ctx.fillStyle = '#c99a7a'; ctx.beginPath(); ctx.ellipse(120, 1720, 90, 220, .2, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(960, 1660, 70, 180, -.3, 0, TAU); ctx.fill();
 };
@@ -2555,10 +2559,106 @@ SH.lock = (u, d, t) => {
   ctx.fillStyle = '#2a2014'; ctx.beginPath(); ctx.arc(540, 1120, 30, 0, TAU); ctx.fill();
 };
 
+// ======================= «Мама дома», серия 2 =======================
+function momBack(cx, base, s, t, opt = {}) { // вид со спины; turn 0..1 — голова поворачивается к зрителю
+  const turn = opt.turn || 0;
+  ctx.save(); ctx.translate(cx, base); ctx.scale(s, s);
+  ctx.fillStyle = '#2b2622'; ctx.fillRect(-34, -120, 26, 120); ctx.fillRect(8, -120, 26, 120);
+  ctx.fillStyle = opt.coatOff ? '#5b5b66' : MAMA.coat; ctx.beginPath(); ctx.moveTo(-70, -460); ctx.lineTo(70, -460); ctx.lineTo(90, -110); ctx.lineTo(-90, -110); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(-3, -450, 6, 340);
+  ctx.fillStyle = opt.coatOff ? '#5b5b66' : MAMA.coat; ctx.beginPath(); ctx.roundRect(-104, -450, 38, 250, 18); ctx.fill(); ctx.beginPath(); ctx.roundRect(66, -450, 38, 250, 18); ctx.fill();
+  ctx.fillStyle = '#cdb6a0'; ctx.fillRect(-14, -500, 28, 44);
+  ctx.save(); ctx.translate(0, -520);
+  if (turn < .5) { ctx.fillStyle = MAMA.hair; ctx.beginPath(); ctx.ellipse(0, -20, 66 * (1 - turn * .3), 76, 0, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.arc(0, -96, 34, 0, TAU); ctx.fill();
+    if (turn > .15) { ctx.fillStyle = MAMA.skin; ctx.beginPath(); ctx.ellipse(46 - turn * 40, -10, 18 + turn * 30, 50, 0, 0, TAU); ctx.fill(); } }
+  ctx.restore(); ctx.restore();
+  if (turn >= .5) { // голова уже смотрит назад — лицо поверх спины, неестественно
+    ctx.save(); ctx.translate(cx, base); ctx.scale(s, s); ctx.translate(0, -520); ctx.rotate((1 - turn) * .6);
+    ctx.fillStyle = MAMA.hair; ctx.beginPath(); ctx.ellipse(0, -30, 70, 78, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = MAMA.skin; ctx.beginPath(); ctx.ellipse(0, -14, 56, 70, 0, 0, TAU); ctx.fill();
+    for (const ex of [-22, 22]) { ctx.fillStyle = '#f4efe8'; ctx.beginPath(); ctx.ellipse(ex, -22, 13, 8, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#0a0806'; ctx.beginPath(); ctx.arc(ex, -22, 9, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = '#8a3a34'; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-38, 14); ctx.quadraticCurveTo(0, 48, 38, 14); ctx.stroke();
+    ctx.restore();
+  }
+}
+function hallBehind(t, opt = {}) { // прихожая, видимая из шкафа
+  ctx.fillStyle = '#5a4a3c'; ctx.fillRect(-300, -300, W + 600, H + 600);
+  ctx.fillStyle = '#6a5442'; ctx.fillRect(-300, 1500, W + 600, 700);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(560, 900, 900, 'rgba(255,215,160,A)', .28); ctx.restore();
+  ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 3; for (let x = -300; x < W + 300; x += 70) { ctx.beginPath(); ctx.moveTo(x, 1500); ctx.lineTo(x - 120, 2200); ctx.stroke(); }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(255,220,170,.0)'); g.addColorStop(.7, 'rgba(255,220,170,.0)'); g.addColorStop(1, 'rgba(255,220,170,.35)'); ctx.fillStyle = g; ctx.fillRect(-300, -300, W + 600, H + 600); ctx.restore();
+  // вешалка с пальто
+  ctx.fillStyle = '#1a140f'; ctx.fillRect(160, 420, 500, 16);
+  if (opt.coat) { const v = opt.vib ? Math.sin(t * 90) * 3 : 0; ctx.save(); ctx.translate(v, 0); ctx.fillStyle = MAMA.coat; ctx.beginPath(); ctx.moveTo(300, 440); ctx.lineTo(420, 440); ctx.lineTo(470, 1150); ctx.lineTo(250, 1150); ctx.fill(); ctx.fillStyle = MAMA.coat2; ctx.fillRect(357, 450, 6, 680);
+    ctx.fillStyle = MAMA.coat2; ctx.fillRect(380, 820, 80, 14); // карман
+    if (opt.ring) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(420, 860, 180, 'rgba(160,210,255,A)', .55 + .25 * Math.sin(t * 10)); ctx.fillStyle = `rgba(180,220,255,${.4 + .2 * Math.sin(t * 10)})`; ctx.fillRect(390, 836, 60, 30); ctx.restore(); }
+    ctx.restore(); }
+  if (opt.bag) { ctx.fillStyle = MAMA.bag; ctx.beginPath(); ctx.moveTo(700, 1360); ctx.lineTo(820, 1360); ctx.lineTo(840, 1560); ctx.lineTo(690, 1560); ctx.fill(); ctx.fillStyle = MAMA.logo; ctx.beginPath(); ctx.arc(765, 1460, 24, 0, TAU); ctx.fill(); }
+  if (opt.mom) { if (opt.mom.back) momBack(opt.mom.x, opt.mom.base, opt.mom.s, t, opt.mom); else momFront(opt.mom.x, opt.mom.base, opt.mom.s, t, opt.mom); }
+}
+function closetSlit(t, slitW, drawHall, dim = 0) { // вид из шкафа через щель
+  ctx.fillStyle = '#030303'; ctx.fillRect(-300, -300, W + 600, H + 600);
+  const sx = W / 2 - slitW / 2;
+  ctx.save(); ctx.beginPath(); ctx.rect(sx, -300, slitW, H + 600); ctx.clip(); drawHall(); ctx.fillStyle = `rgba(0,0,0,${dim})`; ctx.fillRect(sx, -300, slitW, H + 600); ctx.restore();
+  const eg = ctx.createLinearGradient(sx - 30, 0, sx + 40, 0); eg.addColorStop(0, '#030303'); eg.addColorStop(1, 'rgba(3,3,3,0)'); ctx.fillStyle = eg; ctx.fillRect(sx - 30, -300, 70, H + 600);
+  const eg2 = ctx.createLinearGradient(sx + slitW + 30, 0, sx + slitW - 40, 0); eg2.addColorStop(0, '#030303'); eg2.addColorStop(1, 'rgba(3,3,3,0)'); ctx.fillStyle = eg2; ctx.fillRect(sx + slitW - 40, -300, 70, H + 600);
+  // силуэты одежды по краям
+  ctx.fillStyle = '#0e0c10'; for (const [x, w, c] of [[60, 260, '#121018'], [220, 200, '#17131a'], [760, 240, '#13101a'], [900, 260, '#0f0d12']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, 200); ctx.lineTo(x + w, 200); ctx.lineTo(x + w + 30, 1400); ctx.lineTo(x - 30, 1400); ctx.fill(); }
+  ctx.strokeStyle = '#2a2a2e'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-100, 190); ctx.lineTo(W + 100, 190); ctx.stroke();
+}
+SH.closet = (u, d, t, li) => {
+  const idx = segLines(CUR), opened = TL.lines[idx[1]] ? sstep(wordIn(idx[1], 'открылась'), wordIn(idx[1], 'открылась') + .6, t) : 0;
+  camera(lerp(1.0, 1.08, u / d), 0, 0);
+  closetSlit(t, 90 + 120 * opened, () => hallBehind(t, {}), .15);
+};
+SH.slit = (u, d, t, li) => {
+  camera(lerp(1.0, 1.06, u / d), 0, 0);
+  const k = clamp(u / 4), coatOn = u > 2.4, bagOn = u > 3.2;
+  closetSlit(t, 340, () => hallBehind(t, { coat: coatOn, bag: bagOn, mom: { back: !coatOn, x: lerp(820, 520, k), base: 1600, s: 1.7, coatOff: coatOn } }), .25);
+};
+SH.call = (u, d, t) => {
+  camera(lerp(1.0, 1.05, u / d), 0, 0);
+  ctx.fillStyle = '#030303'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(540, 900, 900, 'rgba(110,160,255,A)', .2); ctx.restore();
+  ctx.fillStyle = '#0b0b0e'; ctx.beginPath(); ctx.roundRect(190, 300, 700, 1260, 70); ctx.fill(); ctx.fillStyle = '#14141a'; ctx.beginPath(); ctx.roundRect(210, 320, 660, 1220, 56); ctx.fill();
+  ctx.fillStyle = '#c98b6b'; ctx.beginPath(); ctx.arc(540, 600, 110, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '600 110px Osw'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('М', 540, 605);
+  ctx.font = '600 72px Osw'; ctx.fillText('Мама', 540, 790); ctx.font = '600 40px Osw'; ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText('вызов' + '.'.repeat(1 + Math.floor(t * 2) % 3), 540, 860);
+  ctx.fillStyle = '#e0352b'; ctx.beginPath(); ctx.arc(540, 1350, 70, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#c99a7a'; ctx.beginPath(); ctx.ellipse(540, 1660, 330, 150, 0, Math.PI, 0); ctx.fill(); for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.roundRect(300 + i * 120, 1480 - Math.abs(i - 1.5) * 20, 90, 200, 45); ctx.fill(); } // ладонь прикрывает низ
+};
+SH.ring = (u, d, t, li) => {
+  camera(lerp(1.0, 1.1, u / d), 0, 0);
+  const idx = segLines(CUR), ringing = t < (TL.lines[idx[1]] ? TL.lines[idx[1]].end : 1e9);
+  closetSlit(t, 360, () => { ctx.save(); ctx.translate(180, 0); hallBehind(t, { coat: true, bag: false, ring: ringing, vib: ringing }); ctx.restore(); }, .1);
+};
+SH.turn = (u, d, t, li) => {
+  const L = TL.lines.find(L => L.turn), tw = L ? wordIn(TL.lines.indexOf(L), 'повернул') : 1e9, turn = sstep(tw, tw + 1.6, t);
+  camera(lerp(1.0, 1.15, u / d), 0, 0);
+  closetSlit(t, 340, () => hallBehind(t, { coat: false, bag: true, mom: { back: true, x: 540, base: 1700, s: 2.1, coatOff: true, turn } }), .1);
+};
+SH.steps = (u, d, t) => {
+  camera(lerp(1.0, 1.08, u / d), 0, 0);
+  const k = clamp(u / d);
+  closetSlit(t, 340, () => { hallBehind(t, { coat: false, bag: true }); ctx.fillStyle = `rgba(0,0,0,${.3 + .65 * k})`; ctx.beginPath(); ctx.ellipse(540, 1100, 140 + 600 * k, 900, 0, 0, TAU); ctx.fill(); }, .2 + .3 * k);
+};
+SH.eye = (u, d, t, li) => {
+  const idx = segLines(CUR), on = TL.lines[idx[1]] ? sstep(TL.lines[idx[1]].start, TL.lines[idx[1]].start + .25, t) : 0;
+  camera(lerp(1.0, 1.06, u / d), 0, 0);
+  ctx.fillStyle = '#020202'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  if (on > 0) {
+    ctx.save(); ctx.beginPath(); ctx.rect(W / 2 - 170, -200, 340, H + 400); ctx.clip();
+    EYE_SKIN = '#c9a88e'; EYE_IRIS = ['#a07850', '#6b4426', '#3e2614', '#1a0f08', '#0a0604']; ctx.globalAlpha = on; drawEye(W / 2, 880, 1000, 380, 1, .3, t, 0); EYE_SKIN = '#2a1712'; EYE_IRIS = null;
+    ctx.restore();
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(W / 2 - 170, -200, 340, H + 400);
+  }
+  ctx.fillStyle = '#0e0c10'; ctx.fillRect(-200, -200, W / 2 - 170 + 200, H + 400); ctx.fillRect(W / 2 + 170, -200, W, H + 400);
+  return on > 0 && on < 1 ? .3 : 0;
+};
+
 // какой кадр на какой реплике
 const SHOT_BY_LINE = ['flare', 'flare', 'window', 'window', 'bed', 'bed', 'door', 'ships', 'ships', 'spiral', 'spiral', 'climb', 'face', 'face', 'climb', 'climb', 'step200', 'wall', 'wall', 'breath', 'top', 'top', 'eye', 'pupil'];
 // переход в кадр: cut | fade
-const ENTER = { sms: 'cut', room: 'cut', hall: 'cut', peep: 'cut', peep2: 'cut', knock: 'cut', dark: 'cut', lock: 'cut', rule: 'cut', camp: 'cut', booth: 'fade', cctv: 'cut', cctvface: 'cut', horn: 'cut', window: 'fade', door: 'cut', building: 'cut', panel: 'cut', doors: 'cut', door47: 'fade', figure: 'cut', face: 'cut', close: 'cut', down: 'cut', key: 'fade', crack: 'cut', night: 'fade', collector: 'cut', past: 'fade', myjar: 'cut', fill: 'cut', burst: 'cut', fade: 'cut', hug: 'fade', grayboy: 'fade', yellow: 'fade', boat: 'cut', boatglow: 'cut', surround: 'fade', deck: 'fade', untie: 'cut', beam: 'cut', sailaway: 'fade', lastship: 'fade', dawn: 'fade', lamp: 'cut', reflect: 'fade', voted: 'cut', blowout: 'cut', sleep: 'cut', shipsout: 'fade', morning: 'fade', mirror: 'cut', myeye: 'cut', nightships: 'fade', midnight: 'cut', vault: 'cut', labels: 'cut', redcenter: 'cut', emptyjar: 'cut', escape: 'cut', outside: 'cut', redjar: 'cut', run: 'fade', mom: 'cut', heart: 'cut', knock: 'fade', raincoat: 'cut', tower: 'fade', sky: 'cut', people: 'fade', jar: 'cut', stranger: 'fade', swatch: 'cut', walk: 'fade', roof: 'fade', open: 'cut', skyret: 'cut', traffic: 'cut', behind: 'cut', shout: 'cut', bigword: 'cut', eyelids: 'cut', hands: 'fade', lantern: 'cut', blink: 'cut', journal: 'fade', page: 'cut', aerial: 'fade', choice: 'fade', window: 'fade', bed: 'fade', door: 'fade', ships: 'fade', spiral: 'fade', climb: 'cut', face: 'cut', step200: 'cut', wall: 'cut', breath: 'fade', top: 'fade', eye: 'cut', pupil: 'cut', title: 'cut' };
+const ENTER = { closet: 'cut', slit: 'cut', call: 'cut', ring: 'cut', turn: 'cut', steps: 'cut', eye: 'cut', sms: 'cut', room: 'cut', hall: 'cut', peep: 'cut', peep2: 'cut', knock: 'cut', dark: 'cut', lock: 'cut', rule: 'cut', camp: 'cut', booth: 'fade', cctv: 'cut', cctvface: 'cut', horn: 'cut', window: 'fade', door: 'cut', building: 'cut', panel: 'cut', doors: 'cut', door47: 'fade', figure: 'cut', face: 'cut', close: 'cut', down: 'cut', key: 'fade', crack: 'cut', night: 'fade', collector: 'cut', past: 'fade', myjar: 'cut', fill: 'cut', burst: 'cut', fade: 'cut', hug: 'fade', grayboy: 'fade', yellow: 'fade', boat: 'cut', boatglow: 'cut', surround: 'fade', deck: 'fade', untie: 'cut', beam: 'cut', sailaway: 'fade', lastship: 'fade', dawn: 'fade', lamp: 'cut', reflect: 'fade', voted: 'cut', blowout: 'cut', sleep: 'cut', shipsout: 'fade', morning: 'fade', mirror: 'cut', myeye: 'cut', nightships: 'fade', midnight: 'cut', vault: 'cut', labels: 'cut', redcenter: 'cut', emptyjar: 'cut', escape: 'cut', outside: 'cut', redjar: 'cut', run: 'fade', mom: 'cut', heart: 'cut', knock: 'fade', raincoat: 'cut', tower: 'fade', sky: 'cut', people: 'fade', jar: 'cut', stranger: 'fade', swatch: 'cut', walk: 'fade', roof: 'fade', open: 'cut', skyret: 'cut', traffic: 'cut', behind: 'cut', shout: 'cut', bigword: 'cut', eyelids: 'cut', hands: 'fade', lantern: 'cut', blink: 'cut', journal: 'fade', page: 'cut', aerial: 'fade', choice: 'fade', window: 'fade', bed: 'fade', door: 'fade', ships: 'fade', spiral: 'fade', climb: 'cut', face: 'cut', step200: 'cut', wall: 'cut', breath: 'fade', top: 'fade', eye: 'cut', pupil: 'cut', title: 'cut' };
 let SEGS = [];
 function buildSegs() {
   SEGS = [];
