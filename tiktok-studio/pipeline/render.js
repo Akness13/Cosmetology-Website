@@ -39,6 +39,14 @@ async function grab(page, t) {
     for (const ts of preview.split(',')) fs.writeFileSync(path.join(dir, `p_${(+ts).toFixed(2).padStart(6, '0')}.jpg`), await grab(page, +ts));
     await browser.close(); return;
   }
+  const range = arg('--range', null);   // --range 53.1,56.5: перерендер куска в build/_range.mp4
+  if (range) {
+    const [ra, rb] = range.split(',').map(Number); const { page } = await openPage(browser);
+    const out = path.join(ep, 'build/_range.mp4');
+    const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '14', '-pix_fmt', 'yuv420p', out], { stdio: ['pipe', 'inherit', 'inherit'] });
+    for (let f = Math.round(ra * FPS); f < Math.round(rb * FPS); f++) { const buf = await grab(page, f / FPS); if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r)); }
+    ff.stdin.end(); await new Promise(r => ff.on('close', r)); await browser.close(); console.log('range', out); return;
+  }
   const N = Math.ceil(tl.duration * FPS), per = Math.ceil(N / WORKERS);
   const parts = [];
   const t0 = Date.now();

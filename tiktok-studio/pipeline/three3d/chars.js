@@ -228,7 +228,7 @@ export function drawCreatureHand(g, p = {}) { // вставка 800×800: дли
   if (glow > 0) { g.save(); g.filter = 'blur(40px)'; g.fillStyle = `rgba(170,205,255,${.7 * glow})`; g.fillRect(230, 120, 340, 560); g.restore(); }
   g.beginPath(); g.roundRect(280, 140, 240, 470, 30); g.fillStyle = '#10141c'; g.fill(); outline(g, 12);
   g.beginPath(); g.roundRect(298, 168, 204, 410, 16); g.fillStyle = glow > 0 ? `rgb(${40 + 200 * glow},${50 + 190 * glow},${70 + 170 * glow})` : '#06080c'; g.fill();
-  if (glow > 0.3) { g.fillStyle = `rgba(20,30,50,${glow})`; g.font = '600 34px Osw'; g.textAlign = 'center'; g.fillText('СЫН', 400, 300); g.font = '600 24px Osw'; g.fillText('вызов…', 400, 340); g.textAlign = 'left'; }
+  if (glow > 0.3) { g.fillStyle = `rgba(20,30,50,${glow})`; g.font = '600 34px Osw'; g.textAlign = 'center'; g.font = '600 30px Osw'; g.fillText('+7 913 ··· 42 17', 400, 300); g.font = '600 24px Osw'; g.fillText('вызов…', 400, 340); g.textAlign = 'left'; }
   stick(g, [[120, 800], [250, 560], [300, 470]], 20);
   for (const [a, b] of [[[300, 470], [250, 330]], [[300, 470], [540, 420]], [[300, 470], [552, 330]], [[300, 470], [548, 250]]]) stick(g, [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 30], b], 13);
 }
