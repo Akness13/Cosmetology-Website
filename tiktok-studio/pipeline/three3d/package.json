@@ -1,0 +1,6 @@
+{
+  "name": "tiktok-studio-three3d",
+  "private": true,
+  "scripts": { "build": "esbuild src.js --bundle --minify --format=iife --outfile=../three3d.js" },
+  "devDependencies": { "three": "0.187.0", "esbuild": "^0.25.0" }
+}

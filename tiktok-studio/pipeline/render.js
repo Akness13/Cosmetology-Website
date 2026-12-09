@@ -24,7 +24,7 @@ async function grab(page, t) {
 }
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--disable-gpu-vsync', '--force-color-profile=srgb'] });
+  const browser = await chromium.launch({ args: ['--disable-gpu-vsync', '--force-color-profile=srgb', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });  // WebGL для 3D-сцен
   if (process.argv.includes('--cover')) {
     const { page } = await openPage(browser);
     await page.evaluate(() => window.renderCover());

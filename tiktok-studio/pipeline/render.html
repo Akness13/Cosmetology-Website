@@ -8,6 +8,7 @@ html,body{margin:0;background:#000}
 canvas{display:block}
 </style></head>
 <body><canvas id="c" width="1080" height="1920"></canvas>
+<script src="three3d.js"></script>
 <script>
 // ======================================================================
 //  «Маяк без лампы» — процедурный рендерер. render(t) детерминирован.
@@ -2678,6 +2679,11 @@ function camera(z, x, y) { ctx.scale(z, z); ctx.translate(-W / 2 + x, -H / 2 + y
 
 function drawSeg(seg, t) {
   ctx.save(); ctx.translate(W / 2, H / 2); CUR = seg;
+  if (TL.r3d && window.R3D && R3D.has(seg.name) && !(TL.r3d_skip || []).includes(seg.name)) {   // 3D-сцена (pipeline/three3d)
+    const li = Math.max(lineAt(t), seg.li);
+    ctx.drawImage(R3D.render(seg.name, { u: t - seg.start, dur: seg.end - seg.start, t, li }), -W / 2, -H / 2);
+    ctx.restore(); return 0;
+  }
   const r = SH[seg.name](t - seg.start, seg.end - seg.start, t, lineAt(t));
   ctx.restore();
   return r || 0;
@@ -2806,11 +2812,12 @@ window.setup = async function (tl) {
     SHAKES = [];
     TL.lines.forEach((L, i) => {
       if (L.bigword) SHAKES.push([L.start - .1, 24, 3.5, 1.2]);
-      if (L.shake) SHAKES.push([L.start - .1, L.shake, 4, 1.0]);
+      if (L.shake) SHAKES.push([L.shakeWord ? wordIn(i, L.shakeWord) - .05 : L.start - .1, L.shake, 4, 1.0]);
       if (L.shot === 'blink' && L.words.some(w => w.w.toLowerCase().includes('моргнул'))) SHAKES.push([wordIn(i, 'моргнул') + .25, 8, 4, .8]);
       if (L.shot === 'lantern') SHAKES.push([wordIn(i, 'зажгл'), 5, 5, .6]);
     });
-    await document.fonts.load('600 70px Osw', 'АБВ'); await document.fonts.load('700 100px Corm', 'АБВ'); await document.fonts.ready;
+    await document.fonts.load('600 70px Osw', 'АБВ'); await document.fonts.load('700 100px Corm', 'АБВ'); await document.fonts.load('italic 700 74px Corm', 'АБВ'); await document.fonts.ready;
+    if (TL.r3d) R3D.init(TL);
     return SEGS.map(s => `${s.name}@${s.start.toFixed(2)}`).join(' ');
   }
   const fT = wordT(1, 'загорел');
