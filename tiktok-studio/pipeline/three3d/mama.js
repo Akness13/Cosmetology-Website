@@ -1,6 +1,6 @@
 // «Мама дома»: квартира-панелька (прихожая со шкафом + кухня) и кадры серии 3.
 // Оси: x — поперёк прихожей, z — вдоль (кухня z<1, входная дверь z=6), y — вверх, метры.
-import { drawHero, drawCreature, drawCoat, drawPhoneHands, drawKeyNote, drawNote, drawCreatureHand, drawSlitEye } from './chars.js';
+import { drawHero, drawCreature, drawCoat, drawPhoneHands, drawKeyNote, drawNote, drawCreatureHand, drawSlitEye, drawSlitFingers } from './chars.js';
 
 export function buildMama(THREE, TL) {
   const scene = new THREE.Scene();
@@ -52,7 +52,7 @@ export function buildMama(THREE, TL) {
   plane(1.3, 2.6, M({ color: 0x15171c }), 0, 1.3, 6.01, 0, Math.PI);
   // шкаф-ниша слева: x -1.25..-0.65, z 2.6..3.8
   const wood = M({ color: 0x6b4a2e, roughness: 0.6 }), woodIn = M({ color: 0x3a2818, roughness: 0.9 });
-  box(0.02, 2.1, 1.24, woodIn, -1.26, 1.05, 3.2); box(0.62, 0.02, 1.24, woodIn, -0.95, 2.11, 3.2); box(0.62, 0.02, 1.24, woodIn, -0.95, 0.0, 3.2);
+  box(0.02, 2.1, 1.24, woodIn, -1.26, 1.05, 3.2); const wardrobeTop = box(0.62, 0.02, 1.24, woodIn, -0.95, 2.11, 3.2); box(0.62, 0.02, 1.24, woodIn, -0.95, 0.0, 3.2);
   box(0.62, 2.1, 0.02, woodIn, -0.95, 1.05, 2.59); box(0.62, 2.1, 0.02, woodIn, -0.95, 1.05, 3.81);
   const doorL = new THREE.Group(); doorL.position.set(-0.65, 0, 2.6); scene.add(doorL);
   box(0.025, 2.1, 0.585, wood, 0, 1.05, 0.2925, doorL);
@@ -158,33 +158,36 @@ export function buildMama(THREE, TL) {
   insert.castShadow = noteM.castShadow = false;
   const cuts = [hero, creature, creatureFace, coatHang, coatChair, insert, noteM, eyeM];
 
+  // ---------- серия 3 (выбор 1 «не дышать»): пальцы в щели, свет из шкафа ----------
+  const fingers = cutout(600, 900, 0.2, 0.3, drawSlitFingers);
+  fingers.castShadow = false; cuts.push(fingers);
+  const slitLight = new THREE.SpotLight(0xbcd8ff, 0, 5, 0.45, 0.6, 1.4);   // свет экрана изнутри шкафа — выходит только через щель
+  slitLight.position.set(-1.05, 0.95, 3.185); slitLight.target.position.set(0.7, 1.35, 3.185); slitLight.castShadow = true; slitLight.shadow.mapSize.set(1024, 1024); slitLight.shadow.bias = -0.002;
+  scene.add(slitLight, slitLight.target);
+
   // ---------- таймлайн ----------
   const LN = n => TL.lines[n - 1];
   const wordT = (n, sub) => { const L = LN(n); const w = (L.words || []).find(w => w.w.toLowerCase().includes(sub)); return w ? w.t : L.start; };
   const lineK = (n, t) => { const L = LN(n); return clamp((t - L.start) / Math.max(.1, L.end - L.start)); };
-  const NOTE = (TL.lines.find(l => l.note) || {}).note || '';
-  const T_RING = LN(5).start, T_GRAB = LN(7).start + 0.33 * (LN(7).end - LN(7).start), T_SILENT = wordT(16, 'замолч');
-  const T_CLOSE0 = LN(17).start, T_CLOSE1 = LN(17).end + 0.1;
+  const KNOCKS = [0.3, 0.9, 1.5].map(o => LN(11).start + o);
+  const knockJolt = t => KNOCKS.reduce((a, k) => t >= k && t < k + 0.25 ? Math.max(a, Math.exp(-(t - k) * 18)) : a, 0);
+  // свет экрана телефона героя: SMS-кадры (7, 16) и реплики 8 и 17
+  const screenOn = t => (t >= LN(7).start && t < LN(10).start + 0.6) || (t >= LN(16).start && t < LN(19).start) ? 1 : 0;
 
   function state(t) {
-    const fk = t < LN(7).start ? 0 : t < T_CLOSE0 ? 1 : 1 - ease((t - T_CLOSE0) / (T_CLOSE1 - T_CLOSE0));
-    const fl = 1 + 0.06 * Math.sin(t * 23) * Math.sin(t * 7.3);          // лампа старого холодильника подрагивает
-    fdoor.rotation.y = lerp(0, -1.75, fk);
-    fridgeLight.intensity = 6 * fk * fl; fill.intensity = 6 * fk * fl; interior.emissiveIntensity = 0.9 * fk * fl; shelfMat.emissiveIntensity = 1.2 * fk; beamMat.uniforms.k.value = fk;
-    const ringing = t >= T_RING && t < T_SILENT;
-    const ringPulse = ringing ? 0.6 + 0.4 * Math.abs(Math.sin(t * 9)) : 0;
-    coatHang.visible = t < T_GRAB; coatChair.visible = t >= T_GRAB;
-    coatHang.position.set(0.6, 0.62, 4.6); coatHang.rotation.set(0, -Math.PI / 2, 0);
-    coatHang.userData.draw({ hanging: true, glow: t < T_GRAB ? Math.round(ringPulse * 10) / 10 : 0 });
-    coatChair.position.set(cx, 0.44, cz - 0.16); coatChair.rotation.set(0, 0.25, 0); coatChair.userData.draw({});
-    pocketLight.position.set(0.5, 1.05, 4.7); pocketLight.intensity = t < T_GRAB ? ringPulse * 0.35 : 0;
-    doorR.rotation.y = 0; doorL.rotation.y = t >= LN(9).start ? Math.PI - 0.12 : 0; frontWall.forEach(m => m.visible = true); hallWarm.intensity = 0.9;
+    fdoor.rotation.y = 0; fridgeLight.intensity = 0; fill.intensity = 0; interior.emissiveIntensity = 0; shelfMat.emissiveIntensity = 0; beamMat.uniforms.k.value = 0;
+    coatHang.visible = true; coatChair.visible = false;
+    coatHang.position.set(0.6, 0.62, 4.6); coatHang.rotation.set(0, -Math.PI / 2, 0); coatHang.userData.draw({ hanging: true, glow: 0 });
+    pocketLight.intensity = 0;
+    const kj = knockJolt(t);
+    doorR.rotation.y = -kj * 0.012; doorL.rotation.y = kj * 0.008; frontWall.forEach(m => m.visible = true); wardrobeTop.visible = true; hallWarm.intensity = 0.9;
     hemi.intensity = 0.45; moon.intensity = 0.35; night.intensity = 3.2; hallMoon.intensity = 1.2;
     keyLight.intensity = 0; coldRim.intensity = 0; phoneLight.intensity = 0;
+    const so = screenOn(t); slitLight.intensity = so * 2.2;
     scene.fog.density = 0.11; ceilings.forEach(c => c.visible = true);
     cuts.forEach(c => { if (c !== coatHang && c !== coatChair) c.visible = false; });
-    animDust(dustK, t); animDust(dustH, t); dustK.visible = fk > 0.05;
-    return { fk, ringing, ringPulse, phoneOn: t >= LN(7).start && t < T_SILENT ? 1 : clamp(1 - (t - T_SILENT) / 0.25) };
+    animDust(dustK, t); animDust(dustH, t); dustK.visible = false;
+    return { so, kj };
   }
   // поставить вырезку; face — повернуть к камере (по оси y), иначе угол ry
   function put(m, x, y, z, cam, ry = null) { m.visible = true; m.position.set(x, y, z); m.rotation.set(0, ry ?? Math.atan2(cam.position.x - x, cam.position.z - z), 0); }
@@ -193,189 +196,82 @@ export function buildMama(THREE, TL) {
 
   // ---------- кадры ----------
   const SHOTS = {};
-  // вид из шкафа через щель: глаз прижат с той стороны
-  function slitPOV(c, t, u, s, eye = true, snap = 0) {
-    const push = u * 0.03;
-    cam(c, [-1.0 + push + snap * 0.08, 1.05, 3.185], [-0.4, 1.05, 3.185], 32 - snap * 9);
-    if (eye) {
-      eyeM.userData.draw({ look: Math.round(Math.sin(t * 0.7) * 5) / 10 });
-      put(eyeM, -0.625, 1.05 - 0.09, 3.185, c, -Math.PI / 2);
-    }
+  // вид из шкафа через щель
+  function slitPOV(c, t, u, eye = true, eyeX = -0.625, push = 0.03) {
+    cam(c, [-1.0 + u * push, 1.05, 3.185], [-0.4, 1.05, 3.185], 32);
+    if (eye) { eyeM.userData.draw({ look: Math.round(Math.sin(t * 0.7) * 5) / 10 }); put(eyeM, eyeX, 1.05 - 0.09, 3.185, c, -Math.PI / 2); }
     return { focus: 0.6, aperture: 0.004, bloom: 0.6 };
   }
   function heroCloset(c, t, u, pose, extra = {}) {
     hero.userData.draw(Object.assign({ view: 'front', pose, eyes: 'wide', mouth: 'tight' }, extra));
     put(hero, -1.17, -0.42, 2.86, c, Math.PI / 2);
-    const [sx, sy] = shake(t, extra.jolt ? 0.004 : 0.0012);
-    cam(c, [-0.69 + sx, 0.88 + sy, 2.9 - u * 0.03], [-1.17, 0.82, 2.86], 56);
-    if (extra.phone) { phoneLight.position.set(-1.05, 0.62, 2.9); phoneLight.intensity = 0.25 * extra.phone; }
-    return { focus: 0.48, aperture: 0.003, bloom: 0.45 };
-  }
-  function insertShot(c, kind, p, at, look, dist = 0.42, fov = 34) {
-    insert.userData.draw(Object.assign({ kind }, p));
-    const dir = new THREE.Vector3(...look).sub(new THREE.Vector3(...at)).normalize();
-    const pos = new THREE.Vector3(...at).addScaledVector(dir, dist);
-    insert.visible = true; insert.position.set(pos.x, pos.y - 0.18, pos.z); insert.lookAt(at[0], pos.y - 0.18, at[2]);
-    cam(c, at, [pos.x, pos.y, pos.z], fov);
-    keyLight.position.set(at[0] + 0.3, at[1] + 0.4, at[2]); keyLight.target.position.copy(pos); keyLight.intensity = 0.8;
-    return { focus: dist, aperture: 0.006, bloom: 0.7 };
+    const [sx, sy] = shake(t, (extra.jolt || 0) * 0.004 + 0.0012);
+    cam(c, [-0.69 + sx, 0.88 + sy, 2.9 - u * 0.03], [-1.17, 0.84, 2.86], 64);
+    if (extra.phone) { phoneLight.position.set(-1.0, 0.62, 2.9); phoneLight.intensity = 0.35 * extra.phone; }
+    return { focus: 0.48, aperture: 0.003, bloom: 0.45 + 0.25 * (extra.phone || 0) };
   }
 
   SHOTS.eye = (c, t, u, n, S) => {
-    if (n === 1) {
-      if (lineK(1, t) < 0.48) return slitPOV(c, t, u, S);
-      const typed = 'Оно у шкафа'.slice(0, Math.floor(clamp((lineK(1, t) - .5) / .35) * 11));
-      return insertShot(c, 'phone', { glow: 0.8, text: typed }, [-0.9, 1.0, 3.2], [-1.1, 0.75, 3.0], 0.42, 34);
-    }
-    if (n === 2) return heroCloset(c, t, u, 'fist', { phone: 0.5 });
-    // n=4: кулак дёрнулся → наезд на глаз
-    if (lineK(4, t) < 0.4) return heroCloset(c, t, u, 'fist', { phone: 0.2, jolt: 1 });
-    return slitPOV(c, t, u, S, true, ease((lineK(4, t) - 0.4) / 0.15));
+    if (n === 1) return lineK(1, t) < 0.5 ? slitPOV(c, t, u) : heroCloset(c, t, u, 'mouth', { mouth: 'tight' });
+    if (n === 2) return heroCloset(c, t, u, 'mouth', { eyes: 'shut', pale: 0.6 });
+    if (n === 4) return heroCloset(c, t, u, 'mouth', { eyes: 'wide', pale: 1, jolt: lineK(4, t) });
+    // n=14: глаз снова в щели — она прижалась к дверце
+    return slitPOV(c, t, u, true, -0.625, 0.05);
   };
-  SHOTS.ring = (c, t, u, n, S) => {
-    const k = lineK(5, t);
-    if (k < 0.55) { cam(c, [-0.4, 1.35, 3.1 + u * 0.06], [0.6, 1.0, 4.65], 42); return { focus: 1.8, aperture: 0.003, bloom: 0.5 }; }
-    const [sx, sy] = shake(t, 0.002 * S.ringPulse);
-    pocketLight.intensity *= 0.5; cam(c, [-0.3 + sx, 1.15 + sy, 3.85], [0.6, 1.0, 4.68], 34); return { focus: 1.2, aperture: 0.004, bloom: 0.4 };
-  };
+  SHOTS.breath = (c, t, u) => slitPOV(c, t, 0);
   SHOTS.turn = (c, t, u, n, S) => {
-    const k = lineK(6, t);
-    creature.userData.draw({ view: 'back', tilt: 0.38, phase: t * 5 });
-    if (k < 0.5) {   // в щели пусто, существо уходит к вешалке
-      cam(c, [-0.4, 1.1, 2.15], [0.25, 1.0, 4.7], 42);
-      put(creature, lerp(-0.1, 0.2, ease(k * 2)), 0, lerp(4.0, 4.7, ease(k * 2)), c);
-      return { focus: 1.2, aperture: 0.003, bloom: 0.6 };
+    if (n === 5) {
+      const k = lineK(5, t);
+      return slitPOV(c, t, u, true, lerp(-0.625, -0.2, ease(k)), 0);
     }
-    const kk = ease((k - 0.5) * 2);
-    cam(c, [0.0, 0.18, 3.0 + kk * 0.3], [0.15, 0.35, 4.6], 46);
-    put(creature, 0.15, 0, lerp(4.0, 4.45, kk), c);
-    return { focus: 1.3, aperture: 0.004, bloom: 0.6 };
+    creature.userData.draw({ view: 'front', tilt: 0.45 });
+    put(creature, 0.12, 0, 3.7, c);
+    cam(c, [-0.4, 1.1, 1.7 + u * 0.06], [0.1, 1.0, 3.7], 46);
+    return { focus: 2.0, aperture: 0.003, bloom: 0.5 };
   };
-  SHOTS.kitchen = (c, t, u, n, S) => {
-    if (n === 7) {
-      const k = lineK(7, t);
-      if (k < 0.33) {   // достаёт телефон из пальто: лицо снизу в свете экрана
-        creature.userData.draw({ view: 'front', tilt: 0.42, phone: S.phoneOn, smile: 1 });
-        put(creature, 0.28, 0, 4.45, c);
-        cam(c, [-0.45, 1.3, 2.95 - u * 0.05], [0.25, 1.25, 4.45], 40);
-        phoneLight.position.set(0.25, 1.0, 4.25); phoneLight.intensity = 0.5;
-        return { focus: 1.65, aperture: 0.003, bloom: 0.7 };
-      }
-      if (k < 0.7) {    // спиной у открытого холодильника, пальто на стуле
-        creature.userData.draw({ view: 'back', tilt: 0.38, rimCol: 'rgba(255,190,110,.95)' });
-        put(creature, 0.12, 0, -0.95, c, 0);
-        const kk = (k - 0.33) / 0.37;
-        cam(c, [-0.05, 1.18, 4.6 - kk * 0.25], [0.12, 0.98, -1.2], 42);
-        phoneLight.position.set(0.2, 1.05, -1.1); phoneLight.intensity = 0.6;
-        return { focus: 5.5, aperture: 0.0022, bloom: 0.5 };
-      }
-      creature.userData.draw({ view: 'side', tilt: 0.42, phone: S.phoneOn });
-      put(creature, 0.12, 0, -0.95, c);
-      cam(c, [-1.05 + u * 0.03, 1.4, 0.85], [0.1, 1.3, -0.95], 40);
-      phoneLight.position.set(0.35, 1.0, -0.85); phoneLight.intensity = 0.5;
-      return { focus: 2.15, aperture: 0.003, bloom: 0.4 };
+  SHOTS.slit = (c, t, u, n, S) => {
+    if (n === 8 && lineK(8, t) < 0.45) return heroCloset(c, t, u, 'fist', { phone: 1, eyes: 'wide', mouth: 'o' });
+    // полоса холодного света из щели ложится ей на лицо
+    const turnK = n === 9 ? ease(lineK(9, t) / 0.35) : 0;
+    creature.userData.draw(n === 9 && turnK > 0.5 ? { view: 'front', tilt: lerp(0.1, 0.5, turnK) } : { view: 'side', tilt: 0.35 });
+    put(creature, 0.15, 0, 3.32, c);
+    hemi.intensity = 0.25; hallWarm.intensity = 0.4; night.intensity = 1.6;
+    cam(c, [-0.55, 1.45, 4.75 - u * 0.04], [0.12, 1.3, 3.3], 40);
+    return { focus: 1.6, aperture: 0.003, bloom: 0.6 };
+  };
+  SHOTS.dark = (c, t, u) => { night.intensity = 1.6; hallWarm.intensity = 0.4; return heroCloset(c, t, u, 'fist', { phone: 0, eyes: 'wide', mouth: 'tight' }); };
+  SHOTS.knock = (c, t, u, n, S) => {
+    if (n === 11) {   // три удара: дверцы вздрагивают, в щели — её платье
+      creature.userData.draw({ view: 'front', tilt: 0.4 });
+      put(creature, -0.58, 0, 3.17, c, -Math.PI / 2);
+      const [sx, sy] = shake(t, S.kj * 0.006);
+      phoneLight.position.set(-0.95, 1.0, 3.0); phoneLight.intensity = 0.25 + S.kj * 0.4; slitLight.intensity = 0.5;
+      cam(c, [-1.0 + sx, 1.0 + sy, 3.185], [-0.4, 1.0, 3.185], 44);
+      return { focus: 0.55, aperture: 0.003, bloom: 0.5 };
     }
-    if (n === 16 || (n < 16 && n > 15)) {
-      return insertShot(c, 'chand', { glow: Math.round(S.phoneOn * 20) / 20 }, [-0.25, 1.15, -0.5], [0.12, 1.0, -0.95], 0.4, 34);
-    }
-    // n=17: дверца холодильника закрывается сама
-    creature.userData.draw({ view: 'back', tilt: 0.38, rimCol: `rgba(255,190,110,${(.95 * S.fk).toFixed(2)})` });
-    put(creature, 0.12, 0, -0.95, c, 0);
-    cam(c, [0.02, 1.2, 2.3], [0.3, 0.95, -1.4], 40);
-    return { focus: 3.4, aperture: 0.002, bloom: 0.5 };
+    return heroCloset(c, t, u, 'mouth', { eyes: 'wide', mouth: 'tight', jolt: 0.3 });
   };
   SHOTS.closet = (c, t, u, n, S) => {
-    const k = lineK(9, t);
-    if (k < 0.55) {
-      const kk = ease(k / 0.5);
-      doorL.rotation.y = kk * (Math.PI - 0.12);
-      hero.userData.draw({ view: 'front', pose: 'walk', eyes: 'wide', mouth: 'tight', phase: kk * 3 });
-      put(hero, lerp(-0.95, -0.3, kk), 0, 2.95, c);
-      cam(c, [0.45, 1.35, 4.95], [-0.45, 0.95, 2.9], 40);
-      return { focus: 2.1, aperture: 0.002, bloom: 0.6 };
-    }
-    const kk = (k - 0.55) / 0.45;
-    hero.userData.draw({ view: 'back', pose: 'walk', phase: t * 3.5 });
-    put(hero, -0.1, 0, 3.0 - kk * 0.35, c, 0);
-    cam(c, [0.2, 0.35, 5.0], [0.0, 0.85, 1.0], 40);
-    return { focus: 2.2, aperture: 0.002, bloom: 0.6 };
+    if (n === 13) return heroCloset(c, t, u, 'mouth', { eyes: lineK(13, t) < 0.6 ? 'wide' : 'shut', pale: 0.5 });
+    return heroCloset(c, t, u, 'fist', { phone: 1.6, eyes: 'wide', mouth: 'o', pale: 1 });   // экран вспыхнул
   };
-  SHOTS.steps = (c, t, u, n, S) => {
-    if (n === 10) {
-      const k = lineK(10, t);
-      hero.userData.draw({ view: 'front', pose: 'walk', eyes: 'wide', mouth: 'tight', phase: t * 4 });
-      put(hero, -0.05, 0, lerp(3.3, 2.5, k), c);
-      cam(c, [0.12, 0.5, lerp(1.25, 0.95, k)], [0.0, 1.0, 3.3], 44);
-      return { focus: lerp(2.1, 1.7, k), aperture: 0.003, bloom: 0.6 };
-    }
-    const k = lineK(11, t);
-    if (k < 0.5 || t < LN(11).end) {   // «Четыре»: доска под ногой
-      hero.userData.draw({ view: 'front', pose: 'walk', eyes: 'wide', mouth: 'o', phase: 1.6 });
-      put(hero, -0.05, 0, 2.45, c);
-      const zoom = ease(k / 0.3);
-      cam(c, [0.22, 0.14, 2.05], [-0.05, 0.06, 2.45], 40 - zoom * 12);
-      return { focus: 0.45, aperture: 0.005, bloom: 0.6 };
-    }
-    creature.userData.draw({ view: 'back', tilt: 0.38, phone: S.phoneOn, rimCol: 'rgba(255,190,110,.95)' });
-    put(creature, 0.12, 0, -0.95, c, 0);
-    cam(c, [0.0, 1.25, 2.2], [0.12, 1.0, -0.95], 40);
-    return { focus: 3.2, aperture: 0.002, bloom: 0.5 };
+  SHOTS.top = (c, t, u) => {
+    // снаружи: она стоит вплотную к закрытому шкафу, медленный наезд
+    creature.userData.draw({ view: 'side', tilt: 0.3 });
+    put(creature, -0.32, 0, 3.3, c);
+    cam(c, [0.45, 1.2, 5.85 - u * 0.3], [-0.45, 1.0, 3.25], 52);
+    return { focus: 1.9, aperture: 0.003, bloom: 0.5 };
   };
-  SHOTS.coat = (c, t, u, n, S) => {
-    const k = lineK(12, t);
-    creature.userData.draw({ view: 'back', tilt: 0.38, phone: S.phoneOn, rimCol: 'rgba(255,190,110,.95)' });
-    put(creature, 0.12, 0, -0.95, c, 0);
-    if (k < 0.55) {
-      hero.userData.draw({ view: 'back', pose: 'reach' });
-      put(hero, -0.38, 0, 0.55, c, 0);
-      cam(c, [-0.05, 1.55, 2.45 - u * 0.04], [-0.3, 0.8, -0.3], 40);
-      return { focus: 2.0, aperture: 0.002, bloom: 0.5 };
-    }
-    return insertShot(c, 'key', {}, [-0.3, 1.05, 0.8], [-0.1, 0.95, -0.9], 0.42 - u * 0.01, 34);
+  SHOTS.behind = (c, t, u, n, S) => {   // удар: в щель лезут длинные чёрные пальцы, дверца приоткрывается
+    const tHit = wordT(18, 'пальц'), k = clamp((t - tHit + 0.6) / 1.6), op = clamp((t - tHit - 0.4) / 2.5);
+    doorR.rotation.y = -ease(op) * 0.16;
+    fingers.userData.draw({ curl: Math.round(k * 10) / 10 });
+    put(fingers, lerp(-0.63, -0.7, ease(k)), 1.05 - 0.15, 3.32, c, -Math.PI / 2);
+    phoneLight.position.set(-1.05, 0.9, 3.05); phoneLight.intensity = 0.45;
+    const [sx, sy] = shake(t, t > tHit ? 0.002 : 0);
+    cam(c, [-1.02 + sx + k * 0.05, 1.05 + sy, 3.2], [-0.4, 1.05, 3.24], 34);
+    return { focus: 0.4, aperture: 0.004, bloom: 0.25 };
   };
-  SHOTS.note = (c, t, u, n, S) => {
-    creature.userData.draw({ view: 'back', tilt: 0.38, phone: S.phoneOn, rimCol: 'rgba(255,190,110,.95)' });
-    put(creature, 0.12, 0, -0.95, c, 0);
-    if (n === 13) {
-      noteM.userData.draw({ text: NOTE });
-      const d = 0.62 - u * 0.02, at = [-0.3, 1.2, 0.75];
-      noteM.visible = true; noteM.position.set(-0.3, 0.86, 0.75 - d); noteM.rotation.set(-0.3, 0, 0);
-      cam(c, at, [-0.3, 1.02, 0.75 - d], 36);
-      keyLight.position.set(0.2, 1.6, 0.4); keyLight.target.position.set(-0.5, 1.0, 0.3); keyLight.intensity = 1.2;
-      return { focus: d, aperture: 0.005, bloom: 0.45 };
-    }
-    hero.userData.draw({ view: 'front', pose: 'frozen', eyes: 'wide', mouth: 'o', pale: 1 });
-    put(hero, -0.2, 0, 0.35, c);
-    cam(c, [-0.05, 1.42, 1.75 - u * 0.05], [-0.2, 1.35, 0.35], 38);
-    return { focus: 1.4, aperture: 0.003, bloom: 0.5 };
-  };
-  SHOTS.top = (c, t, u, n, S) => {
-    ceilings.forEach(m => m.visible = false); scene.fog.density = 0.02;
-    hero.userData.draw({ view: 'front', pose: 'frozen', eyes: 'wide', mouth: 'o', pale: 1 });
-    creature.userData.draw({ view: 'back', tilt: 0.38, phone: S.phoneOn, rimCol: 'rgba(255,190,110,.95)' });
-    frontWall.forEach(m => m.visible = false);
-    const h = 5.2 + u * 0.12;
-    cam(c, [0.0, h, 3.0 + u * 0.05], [0.0, 0, -0.2], 40);
-    put(hero, -0.2, 0, 0.45, c); put(creature, 0.12, 0, -0.95, c);
-    return { focus: 5.5, aperture: 0.0, bloom: 0.55 };
-  };
-  SHOTS.behind = (c, t, u, n, S) => {
-    const tHit = wordT(18, 'затыл');
-    hemi.intensity = 0.25; hallMoon.intensity = 0.6;
-    if (t < tHit) {   // кухня пуста
-      cam(c, [0.02, 1.2, 2.2 - u * 0.05], [0.3, 0.95, -1.4], 40);
-      return { focus: 3.4, aperture: 0.002, bloom: 0.4 };
-    }
-    const k = clamp((t - tHit) / 2.5);
-    hero.userData.draw({ view: 'front', pose: 'frozen', eyes: 'wide', mouth: 'o', pale: 1 });
-    put(hero, -0.2, 0, 0.35, c);
-    creatureFace.userData.draw({ view: 'front', tilt: 0.5, smile: 1, faceOnly: true });
-    put(creatureFace, lerp(0.12, 0.05, k), lerp(0.02, 0.1, k), lerp(0.05, 0.18, k), c);
-    coldRim.position.set(0.6, 2.4, -1.0); coldRim.target.position.set(-0.1, 1.5, 0.2); coldRim.intensity = 2.2;
-    cam(c, [-0.12, 1.5, 1.4 - k * 0.12], [-0.1, 1.55, 0.2], 40);
-    return { focus: 1.05, aperture: 0.003, bloom: 0.5 };
-  };
-
   return {
     scene, list: Object.keys(SHOTS), has: n => n in SHOTS,
     shot(name, info, c) {

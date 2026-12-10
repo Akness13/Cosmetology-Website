@@ -201,6 +201,10 @@ chords = {
     "coat":    ([D - 15, D - 8, D - 3], 800),
     "note":    ([D - 15, D - 8, D - 3, D + 2], 1000),
     "top":     ([D - 24, D - 17], 400),
+    "breath":  ([D - 12, D - 11, D - 6, D - 5], 900),
+    "slit":    ([D - 17, D - 11, D - 5], 900),
+    "dark":    ([D - 24, D - 17, D - 11], 500),
+    "knock":   ([D - 24, D - 17], 450),
     "behind":  ([D - 12, D - 11, D - 6, D - 5], 1300),
     "choice":  ([D - 12, D - 11, D - 5, D + 1, D + 6], 1200),
 }
@@ -285,53 +289,45 @@ def tap(st, gain=.035):
     n = T(.03); tq = tt(n); x = filt(noise(n), "band", [1800, 6000]) * np.exp(-tq * 160)
     place(sfx, st, stereo(x * gain, (rng.random() - .5) * .2).astype(np.float32))
 
-T_RING = L[4]["start"]; T_SIL = word_t(15, "замолч")
-T_CLOSE = L[16]["end"] + .1; T_HIT = word_t(17, "затыл")
-# фон квартиры: тихий шум и сетевой гул до удара
-bed_noise(0, T_HIT, 220, 30, .045); hum(0, T_HIT, 50, .007)
-# 1–4: шкаф, дыхание, набор SMS, стук сердца
-(e1, e1e) = scs("eye")[0]; breath(e1 + .4, e1e, .03)
-k0 = L[0]["start"] + .48 * (L[0]["end"] - L[0]["start"])
-for q in range(11): tap(k0 + q * .11)
-for x in L:
-    if x.get("sms") and x.get("buzz"): buzz(x["start"] + .55, .06)   # вибрация в кулаке, приглушённая
-t0 = scs("eye")[0][0]
-while t0 < L[4]["start"]: heartbeat(t0, .15); t0 += 60 / 96
-boom(L[3]["start"] + .05, .2, 70, 40, .8); cluster(L[3]["start"] + .9, 1.8, .02)
-# 5: звонок в кармане пальто → телефон у неё в руке до «замолчал»
-mel_end = T_SIL
-ringtone(T_RING, L[6]["start"] + 1.5, .06)
-ringtone(L[6]["start"] + 1.5, mel_end, .028)
-t0 = T_RING
-while t0 < L[6]["start"]: buzz(t0, .035); t0 += 1.2
-# 6: её шаги по паркету
-(ts, te), = scs("turn")
-for o in (.3, 1.1, 1.9, 2.6): creak_floor(ts + o, .05); step(ts + o, .06, 380)
-# 7: пальто на стул, холодильник открыт, гул
-rustle(L[6]["start"] + .33 * (L[6]["end"] - L[6]["start"]), .7, .06)
-metal_click(L[6]["start"] + .6 * (L[6]["end"] - L[6]["start"]), .05)
-n = T(T_CLOSE - L[6]["start"]); tq = tt(n)
-fr = sum(np.sin(2 * np.pi * 100 * h * tq) / h for h in range(1, 7)) * (0.7 + 0.3 * np.sin(2 * np.pi * .23 * tq))
-fr = filt(fr, "low", 700) * np.clip(tq / 1.0, 0, 1) * (0.6 + 0.4 * np.clip((tq - (L[12]["start"] - L[6]["start"])) / 6, 0, 1))
-place(amb, L[6]["start"], stereo(fr * .02, .25).astype(np.float32))
-# 9–11: дверь шкафа, шаги на цыпочках, «Четыре» — скрип
-(cs, ce), = scs("closet")
-n = T(1.2); tq = tt(n); dcreak = filt(noise(n), "band", [500, 1100]) * (0.5 + 0.5 * np.sin(2 * np.pi * (10 + 8 * tq) * tq)) * np.sin(np.pi * np.linspace(0, 1, n))
-place(sfx, cs + .15, stereo(dcreak * .06).astype(np.float32))
-for w in ("семь", "шесть", "пять"): step(word_t(9, w), .05, 350)
-creak_floor(L[10]["start"] + .05, .16); step(L[10]["start"], .07, 350); cluster(L[10]["start"] + .1, 1.4, .015)
-# 12–14: карман, ключ, записка
-rustle(L[11]["start"] + 1.2, .8, .05)
-for q in range(3): clink(word_t(11, "ключ") + q * .07, 2400 + q * 330, .03, .4)
-rustle(L[12]["start"] + .1, 1.0, .05, (800, 5000))
-t0 = L[13]["start"]
-while t0 < scs("top")[0][1]: heartbeat(t0, .12); t0 += 60 / 70
-# 16–17: телефон замолкает, дверца холодильника закрывается → тишина
-n = T(.4); tq = tt(n); thud = filt(noise(n), "low", 400) * np.exp(-tq * 18) + np.sin(2 * np.pi * 70 * tq) * np.exp(-tq * 14) * .6
-place(sfx, T_CLOSE - .05, stereo(thud * .1, .2).astype(np.float32))
-# 18: удар — выдох в затылок
-boom(T_HIT - .03, .55, 60, 26, 2.2); cluster(T_HIT, 3.0, .035); exhale(T_HIT + .15, 1.8, .14)
+# ---------------- события: серия 3, выбор 1 «не дышать» ----------------
+T_HIT = word_t(17, "пальц")
+KN = [L[10]["start"] + o for o in (.3, .9, 1.5)]
+T_FLARE = L[16]["start"]
+# фон квартиры: тихий шум и гул — гаснет перед ударом (тишина перед пальцами)
+bed_noise(0, L[17]["start"] + .4, 220, 30, .045, rel=1.2); hum(0, L[17]["start"] + .4, 50, .007)
+# 1–4: герой не дышит — сердце разгоняется с 80 до 128 ударов в минуту
+t0 = .15; e = L[4]["start"]
+while t0 < e:
+    k = t0 / e; heartbeat(t0, .13 + .1 * k); t0 += 60 / (80 + 48 * k)
+boom(L[3]["start"] + .05, .2, 70, 40, .8); cluster(L[3]["start"] + .6, 2.2, .02)
+# 5–6: глаз отодвигается, она отходит на два шага и замирает
+for o in (.35, .55):
+    tq = L[4]["start"] + o * (L[4]["end"] - L[4]["start"]); creak_floor(tq, .05); step(tq, .05, 380)
+t0 = L[4]["start"]
+while t0 < L[6]["start"]: heartbeat(t0, .1); t0 += 60 / 96
+# 7–9: экран включился — тонкий писк подсветки, свет в щели; она поворачивает голову
+whoosh(L[6]["start"] + .05, .35, .03, 2000, 6000)
+ring(L[6]["start"] + .1, L[9]["start"] + .6 - L[6]["start"], .006, (3520, 3729))
+crack(word_t(8, "поверн"), .06); cluster(word_t(8, "поверн"), 2.0, .025)
+# 10: телефон к груди — шорох, и темнота
+rustle(L[9]["start"] + .1, .6, .05)
+# 11: три удара в дверцу шкафа
+for i, k in enumerate(KN):
+    knock(k, .32); knock(k + .015, .12)
+    if i == 0: boom(k, .15, 80, 45, .7)
+cluster(KN[-1] + .2, 2.6, .02)
+# 13–15: снова не дышит — сердце громко, считает «сорок, пятьдесят»; в «метре» почти тишина
+t0 = L[12]["start"]; e = L[15]["start"] - .3
+while t0 < e: heartbeat(t0, .16); t0 += 60 / 104
+# 16–17: «Она ушла» — потом экран вспыхивает в руке
+whoosh(T_FLARE - .1, .5, .06, 400, 7000)
+ring(T_FLARE, L[17]["start"] - T_FLARE, .01, (3520, 4186))
+# 18: тишина → удар: пальцы в щели, скрежет ногтей по дверце, дверца скрипит
 whoosh(T_HIT - .4, .45, .05, 300, 5000, rev=True)
+boom(T_HIT - .03, .55, 60, 26, 2.2); cluster(T_HIT, 3.0, .035)
+scratch(T_HIT + .05, 1.1, .08)
+n = T(1.6); tq = tt(n); dcreak = filt(noise(n), "band", [500, 1100]) * (0.5 + 0.5 * np.sin(2 * np.pi * (9 + 7 * tq) * tq)) * np.sin(np.pi * np.linspace(0, 1, n))
+place(sfx, T_HIT + .45, stereo(dcreak * .07, -.2).astype(np.float32))
 notes, br = chords["behind"]; pad(notes, T_HIT, scs("behind")[0][1] + .2, gain=0.04, bright=br, att=0.05, rel=1.0)
 choice_block()
 

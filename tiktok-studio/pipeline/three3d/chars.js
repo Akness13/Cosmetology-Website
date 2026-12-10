@@ -244,3 +244,16 @@ export function drawSlitEye(g, p = {}) { // глаз, прижатый к щел
   g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 275, 600, 60); g.restore();
   g.beginPath(); g.ellipse(300, 450, 240, 175, 0, 0, 7); outline(g, 14);
 }
+
+export function drawSlitFingers(g, p = {}) { // длинные чёрные пальцы лезут в щель и цепляются за край дверцы (холст 600×900)
+  const k = p.curl ?? 1;
+  for (let i = 0; i < 4; i++) {
+    const y = 250 + i * 120, len = 300 + (i === 1 || i === 2 ? 90 : 0);
+    const ex = 30 + len * k, ey = y + 40 * k + (i - 1.5) * 10;
+    g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(ex * 0.45, y - 30, ex * 0.8, y - 20 + 30 * k, ex, ey);
+    g.lineWidth = 52; g.strokeStyle = '#3a404c'; g.lineCap = 'round'; g.stroke(); g.lineWidth = 44; g.strokeStyle = '#0c0e14'; g.stroke();
+    g.lineWidth = 4; g.strokeStyle = 'rgba(120,130,150,.25)'; g.beginPath(); g.moveTo(10, y - 10); g.bezierCurveTo(ex * 0.45, y - 40, ex * 0.8, y - 30 + 30 * k, ex - 6, ey - 10); g.stroke();
+    g.beginPath(); g.ellipse(ex + 6, ey + 4, 16, 9, 0.5, 0, 7); g.fillStyle = '#9aa0a8'; g.fill(); outline(g, 5);   // ноготь
+    for (const f of [0.35, 0.65]) { g.beginPath(); g.arc(ex * f, y - 26 + (ey - y) * f * f, 4, 0, 7); g.fillStyle = 'rgba(150,175,220,.5)'; g.fill(); }
+  }
+}

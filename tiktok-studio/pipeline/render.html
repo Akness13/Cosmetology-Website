@@ -1386,17 +1386,20 @@ SH.voted = (u, d, t) => {
   return Math.max(0, 1 - Math.abs(u - .55) / .15) * .4;
 };
 function timerOverlay(t) {
-  const keys = TL.lines.filter(L => L.timer !== undefined).map(L => [L.start, L.timer]);
+  const keys = [];
+  TL.lines.forEach((L, i) => { if (L.timer !== undefined) keys.push([L.start, L.timer]); (L.timerKeys || []).forEach(([w, v]) => keys.push([wordIn(i, w), v])); });
+  keys.sort((a, b) => a[0] - b[0]);
   if (!keys.length || t < keys[0][0]) return;
+  const up = keys.length > 1 && keys[keys.length - 1][1] > keys[0][1];   // счёт вверх (задержка дыхания)
   const endL = TL.lines.find(L => L.timerEnd); if (endL && t > endL.start + .6) return;
   let v;
-  if (t >= keys[keys.length - 1][0]) v = keys[keys.length - 1][1] - (t - keys[keys.length - 1][0]);
+  if (t >= keys[keys.length - 1][0]) v = up ? keys[keys.length - 1][1] : keys[keys.length - 1][1] - (t - keys[keys.length - 1][0]);
   else { for (let i = 0; i < keys.length - 1; i++) if (t >= keys[i][0] && t < keys[i + 1][0]) v = lerp(keys[i][1], keys[i + 1][1], (t - keys[i][0]) / (keys[i + 1][0] - keys[i][0])); }
-  v = Math.max(0, Math.ceil(v));
-  const urgent = v <= 10, a = sstep(keys[0][0], keys[0][0] + .3, t) * (endL ? 1 - sstep(endL.start + .2, endL.start + .6, t) : 1);
+  v = Math.max(0, up ? Math.floor(v) : Math.ceil(v));
+  const urgent = up ? v >= 25 : v <= 10, a = sstep(keys[0][0], keys[0][0] + .3, t) * (endL ? 1 - sstep(endL.start + .2, endL.start + .6, t) : 1);
   ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const s = urgent ? 1 + .08 * Math.abs(Math.sin(t * Math.PI)) : 1;
-  ctx.translate(W - 190, 380); ctx.scale(s, s);
+  ctx.translate(W - 190, TL.voted ? 520 : 380); ctx.scale(s, s);
   ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.roundRect(-130, -62, 260, 124, 24); ctx.fill();
   ctx.font = '600 92px Osw'; ctx.fillStyle = urgent ? '#ff4a3a' : '#fff'; ctx.shadowColor = urgent ? 'rgba(255,60,40,.8)' : 'rgba(0,0,0,.6)'; ctx.shadowBlur = 20;
   ctx.fillText('0:' + String(v).padStart(2, '0'), 0, 4);
