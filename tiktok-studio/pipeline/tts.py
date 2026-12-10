@@ -72,7 +72,7 @@ def process(a):
     # мягкий компрессор по огибающей
     env = np.sqrt(np.convolve(a * a, np.ones(960) / 960, "same")) + 1e-6
     thr = 0.08
-    gain = np.where(env > thr, (thr / env) ** (0.28 if USED_CUSTOM else 0.45), 1.0)
+    gain = np.where(env > thr, (thr / env) ** ((0.12 if WHOLE else 0.28) if USED_CUSTOM else 0.45), 1.0)
     a = a * gain
     return a / (np.abs(a).max() + 1e-9) * 0.89
 
@@ -80,7 +80,27 @@ USED_CUSTOM = False
 t = cfg.get("lead_in", 0.3)
 clips, lines = [], []
 tmp = os.path.join(out, "_l.wav")
+BLK = os.path.join(ep, "voice", "blocks.json")
+WHOLE = os.path.exists(BLK)   # озвучка одним дублем (eleven_whole.py): реплики режем по таймингам букв
+blk_of = {}
+if WHOLE:
+    for B in json.load(open(BLK)):
+        meta = json.load(open(os.path.join(ep, "voice", B["meta"]), encoding="utf-8"))
+        for k, i in enumerate(B["lines"]): blk_of[i] = (B, meta, k)
 for i, L in enumerate(cfg["lines"]):
+    if WHOLE and i in blk_of:
+        B, meta, k = blk_of[i]
+        if k == 0:   # начало блока: кладём весь дубль целиком
+            wav = os.path.join(out, "_b.wav")
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(ep, "voice", B["file"]), "-ac", "1", "-ar", str(SR), wav], check=True)
+            a, _ = sf.read(wav, dtype="float32"); os.remove(wav)
+            a = a / (np.abs(a).max() + 1e-9) * 0.9
+            clips.append((t, a)); USED_CUSTOM = True; t0 = t
+        m = meta["lines"][k]
+        lines.append({**L, "i": i, "start": round(t0 + m["start"], 3), "end": round(t0 + m["end"], 3),
+                      "words": [{"w": w["w"], "t": round(t0 + w["t"], 3)} for w in m["words"]]})
+        if k == len(meta["lines"]) - 1: t = t0 + m["end"] + L.get("pause", 0.3)
+        continue
     if L.get("silent"):  # беззвучный кадр: только пауза нужной длины, без субтитров
         d = L.get("hold", 2.5)
         lines.append({**L, "i": i, "start": round(t, 3), "end": round(t + d, 3), "words": []})
