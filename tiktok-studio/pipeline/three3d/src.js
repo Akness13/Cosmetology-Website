@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { buildMama } from './mama.js';
+import { buildZakat } from './zakat.js';
 
 const W = 1080, H = 1920;
 let renderer, composer, bokeh, bloom, camera, world = null;
@@ -18,7 +19,7 @@ function init(TL) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
   camera = new THREE.PerspectiveCamera(42, W / H, 0.02, 60);
-  world = buildMama(THREE, TL);           // одна квартира на весь сериал
+  world = (TL.r3d === 'zakat' ? buildZakat : buildMama)(THREE, TL);   // мир сериала
   composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(world.scene, camera));
   bokeh = new BokehPass(world.scene, camera, { focus: 3, aperture: 0.002, maxblur: 0.008 });

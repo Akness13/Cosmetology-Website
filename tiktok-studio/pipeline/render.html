@@ -988,6 +988,8 @@ SH.choice = (u, d, t) => {
   if ((TL.choice.bg || 'eye') === 'eye') {
     if (!EYEBUF) { EYEBUF = off(W, H); const m = ctx; ctx = EYEBUF.getContext('2d'); try { drawEye(W / 2, 760, 1250, 470, .32, .5, 0, .5); } finally { ctx = m; } }
     ctx.save(); ctx.globalAlpha = .22 + .05 * Math.sin(t * 2); ctx.drawImage(EYEBUF, 0, 0); ctx.restore();
+  } else if (TL.choice.bg === 'r3d' && window.R3D && R3D.has('choicebg')) {
+    ctx.save(); ctx.globalAlpha = .6; ctx.drawImage(R3D.render('choicebg', { u, dur: d, t, li: CUR.li }), 0, 0, W, H); ctx.restore();
   } else if (TL.choice.bg === 'door') {
     ctx.save(); ctx.globalAlpha = .35; sovietDoor(270, 300, 540, 1460, t); ctx.restore();
   } else if (TL.choice.bg === 'camp') {
@@ -2272,15 +2274,16 @@ function lineyka(t, figure = null, lampOn = 1) { // линейка: флагшт
 // --- кадры ---
 SH.rule = (u, d, t) => {
   camera(lerp(1.0, 1.06, u / d), 0, 0);
-  ctx.fillStyle = '#120d09'; ctx.fillRect(-200, -200, W + 400, H + 400);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(380, 300, 1300, `rgba(${NIGHT.warm},A)`, .3); ctx.restore();
+  if (TL.r3d && window.R3D && R3D.has('rulebg')) { ctx.drawImage(R3D.render('rulebg', { u, dur: d, t, li: CUR.li }), -60, -100, W + 120, H + 200); ctx.fillStyle = 'rgba(10,6,4,.35)'; ctx.fillRect(-200, -200, W + 400, H + 400); }
+  else { ctx.fillStyle = '#120d09'; ctx.fillRect(-200, -200, W + 400, H + 400);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(380, 300, 1300, `rgba(${NIGHT.warm},A)`, .3); ctx.restore(); }
   ctx.save(); ctx.translate(540, 980); ctx.rotate(-.025);
   const pw = 860, ph = 1180;
   ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(-pw / 2 + 18, -ph / 2 + 22, pw, ph);
   const pg = ctx.createLinearGradient(-pw / 2, -ph / 2, pw / 2, ph / 2); pg.addColorStop(0, '#e9dfc6'); pg.addColorStop(1, '#cdbf9e'); ctx.fillStyle = pg; ctx.fillRect(-pw / 2, -ph / 2, pw, ph);
   const r = rng(CUR.li * 3 + 1); for (let i = 0; i < 60; i++) { ctx.fillStyle = `rgba(120,90,50,${r() * .07})`; ctx.beginPath(); ctx.arc((r() - .5) * pw, (r() - .5) * ph, 20 + r() * 90, 0, TAU); ctx.fill(); }
   ctx.strokeStyle = 'rgba(120,80,40,.35)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(250, 420, 70, 0, TAU * .85); ctx.stroke();
-  ctx.fillStyle = '#2a2018'; ctx.textAlign = 'center'; ctx.font = '700 58px Corm'; ctx.fillText('ПРАВИЛА НОЧНОЙ СМЕНЫ', 0, -ph / 2 + 110);
+  ctx.fillStyle = '#2a2018'; ctx.textAlign = 'center'; ctx.font = '700 58px Corm'; ctx.fillText(TL.rule_title || 'ПРАВИЛА НОЧНОЙ СМЕНЫ', 0, -ph / 2 + 110);
   ctx.fillRect(-300, -ph / 2 + 140, 600, 3);
   const L = TL.lines[segLines(CUR).find(i => TL.lines[i].rule) ?? CUR.li], rule = L.rule || { n: '1', text: '' };
   ctx.font = '700 180px Corm'; ctx.fillStyle = '#8a1c1c'; ctx.fillText(rule.n + '.', 0, -120);
