@@ -20,23 +20,28 @@ for i, L in enumerate(cfg["lines"]):
     if L.get("silent"):
         if cur: blocks.append(cur); cur = []
         continue
-    if L.get("block_break") and cur: blocks.append(cur); cur = []
+    if cur and (L.get("block_break") or L.get("voice") != cfg["lines"][cur[-1]].get("voice")): blocks.append(cur); cur = []   # смена голоса — новый блок
     cur.append(i)
 if cur: blocks.append(cur)
 
-def say(i): return clean(cfg["lines"][i].get("say") or cfg["lines"][i]["text"])
+def say(i):
+    x = cfg["lines"][i].get("say") or cfg["lines"][i]["text"]
+    for w, acc in cfg.get("stress", {}).items():  # словарь ударений (знак ударения после гласной)
+        x = re.sub(r"(?<![\w\u0301])" + re.escape(w) + r"(?![\w\u0301])", lambda m: (acc[0].upper() + acc[1:]) if m.group(0)[0].isupper() else acc, x, flags=re.IGNORECASE)
+    return clean(x)
 manifest = []
 for b, idx in enumerate(blocks):
     parts = [say(i) for i in idx]; text = " ".join(parts)
     mp3 = os.path.join(out, f"block_{b + 1:02d}.mp3"); js = os.path.join(out, f"block_{b + 1:02d}.json")
     if not (os.path.exists(mp3) and os.path.exists(js)) or FORCE:
-        vs = {"stability": el.get("stability", 0.4), "similarity_boost": el.get("similarity", 0.8),
-              "style": el.get("style", 0.3), "use_speaker_boost": True, "speed": el.get("speed", 1.0)}
+        who = cfg["lines"][idx[0]].get("voice"); vc = dict(el, **cfg.get("voices", {}).get(who, {})) if who else el
+        vs = {"stability": vc.get("stability", 0.4), "similarity_boost": vc.get("similarity", 0.8),
+              "style": vc.get("style", 0.3), "use_speaker_boost": True, "speed": vc.get("speed", 1.0)}
         payload = {"text": text, "model_id": MODEL, "voice_settings": vs}
         if b > 0: payload["previous_text"] = " ".join(say(i) for i in blocks[b - 1])[-400:]
         if b + 1 < len(blocks): payload["next_text"] = " ".join(say(i) for i in blocks[b + 1])[:400]
         req = urllib.request.Request(
-            f"https://api.elevenlabs.io/v1/text-to-speech/{VOICE}/with-timestamps?output_format=mp3_44100_128",
+            f"https://api.elevenlabs.io/v1/text-to-speech/{vc.get('voice_id', VOICE)}/with-timestamps?output_format=mp3_44100_128",
             data=json.dumps(payload).encode(), headers={"xi-api-key": "proxy-injected", "Content-Type": "application/json"})
         try:
             d = json.load(urllib.request.urlopen(req, timeout=300))
@@ -49,8 +54,9 @@ for b, idx in enumerate(blocks):
         for i, p in zip(idx, parts):
             a, z = pos, pos + len(p)
             words, k = [], a
-            for m in re.finditer(r"\S+", p):
-                words.append({"w": m.group(), "t": round(st[a + m.start()], 3)})
+            orig = clean(cfg["lines"][i]["text"]).split()   # субтитры — по исходному тексту, без знаков ударения
+            for k, m in enumerate(re.finditer(r"\S+", p)):
+                words.append({"w": orig[k] if k < len(orig) else m.group().replace("\u0301", ""), "t": round(st[a + m.start()], 3)})
             last = max(j for j in range(a, z) if chars[j].strip())
             lines.append({"i": i, "start": round(st[a], 3), "end": round(en[last], 3), "words": words})
             pos = z + 1

@@ -1,0 +1,42 @@
+[
+ {
+  "file": "block_01.mp3",
+  "meta": "block_01.json",
+  "lines": [
+   0
+  ]
+ },
+ {
+  "file": "block_02.mp3",
+  "meta": "block_02.json",
+  "lines": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ]
+ },
+ {
+  "file": "block_03.mp3",
+  "meta": "block_03.json",
+  "lines": [
+   9
+  ]
+ },
+ {
+  "file": "block_04.mp3",
+  "meta": "block_04.json",
+  "lines": [
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ]
+ }
+]

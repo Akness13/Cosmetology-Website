@@ -1,0 +1,68 @@
+[
+ {
+  "file": "block_01.mp3",
+  "meta": "block_01.json",
+  "lines": [
+   0,
+   1,
+   2
+  ]
+ },
+ {
+  "file": "block_02.mp3",
+  "meta": "block_02.json",
+  "lines": [
+   3,
+   4
+  ]
+ },
+ {
+  "file": "block_03.mp3",
+  "meta": "block_03.json",
+  "lines": [
+   5
+  ]
+ },
+ {
+  "file": "block_04.mp3",
+  "meta": "block_04.json",
+  "lines": [
+   6,
+   7
+  ]
+ },
+ {
+  "file": "block_05.mp3",
+  "meta": "block_05.json",
+  "lines": [
+   8
+  ]
+ },
+ {
+  "file": "block_06.mp3",
+  "meta": "block_06.json",
+  "lines": [
+   9,
+   10
+  ]
+ },
+ {
+  "file": "block_07.mp3",
+  "meta": "block_07.json",
+  "lines": [
+   11,
+   12,
+   13,
+   14
+  ]
+ },
+ {
+  "file": "block_08.mp3",
+  "meta": "block_08.json",
+  "lines": [
+   15,
+   16,
+   17
+  ]
+ }
+]

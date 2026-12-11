@@ -2624,12 +2624,13 @@ SH.slit = (u, d, t, li) => {
   closetSlit(t, 340, () => hallBehind(t, { coat: coatOn, bag: bagOn, mom: { back: !coatOn, x: lerp(820, 520, k), base: 1600, s: 1.7, coatOff: coatOn } }), .25);
 };
 SH.call = (u, d, t) => {
+  const CN = TL.lines[CUR.li].call_name || 'Мама', num = /^[+\d]/.test(CN);
   camera(lerp(1.0, 1.05, u / d), 0, 0);
   ctx.fillStyle = '#030303'; ctx.fillRect(-200, -200, W + 400, H + 400);
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(540, 900, 900, 'rgba(110,160,255,A)', .2); ctx.restore();
   ctx.fillStyle = '#0b0b0e'; ctx.beginPath(); ctx.roundRect(190, 300, 700, 1260, 70); ctx.fill(); ctx.fillStyle = '#14141a'; ctx.beginPath(); ctx.roundRect(210, 320, 660, 1220, 56); ctx.fill();
-  ctx.fillStyle = '#c98b6b'; ctx.beginPath(); ctx.arc(540, 600, 110, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '600 110px Osw'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('М', 540, 605);
-  ctx.font = '600 72px Osw'; ctx.fillText('Мама', 540, 790); ctx.font = '600 40px Osw'; ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText('вызов' + '.'.repeat(1 + Math.floor(t * 2) % 3), 540, 860);
+  ctx.fillStyle = '#c98b6b'; ctx.beginPath(); ctx.arc(540, 600, 110, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '600 110px Osw'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(num ? '?' : CN[0], 540, 605);
+  ctx.font = num ? '600 60px Osw' : '600 72px Osw'; ctx.fillText(CN, 540, 790); ctx.font = '600 40px Osw'; ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText('вызов' + '.'.repeat(1 + Math.floor(t * 2) % 3), 540, 860);
   ctx.fillStyle = '#e0352b'; ctx.beginPath(); ctx.arc(540, 1350, 70, 0, TAU); ctx.fill();
   ctx.fillStyle = '#c99a7a'; ctx.beginPath(); ctx.ellipse(540, 1660, 330, 150, 0, Math.PI, 0); ctx.fill(); for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.roundRect(300 + i * 120, 1480 - Math.abs(i - 1.5) * 20, 90, 200, 45); ctx.fill(); } // ладонь прикрывает низ
 };

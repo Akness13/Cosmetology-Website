@@ -172,7 +172,7 @@ export function buildMama(THREE, TL) {
   const KNOCKS = [0.3, 0.9, 1.5].map(o => LN(11).start + o);
   const knockJolt = t => KNOCKS.reduce((a, k) => t >= k && t < k + 0.25 ? Math.max(a, Math.exp(-(t - k) * 18)) : a, 0);
   // свет экрана телефона героя: SMS-кадры (7, 16) и реплики 8 и 17
-  const screenOn = t => (t >= LN(7).start && t < LN(10).start + 0.6) || (t >= LN(16).start && t < LN(19).start) ? 1 : 0;
+  let screenOn = t => (t >= LN(7).start && t < LN(10).start + 0.6) || (t >= LN(16).start && t < LN(19).start) ? 1 : 0;
 
   function state(t) {
     fdoor.rotation.y = 0; fridgeLight.intensity = 0; fill.intensity = 0; interior.emissiveIntensity = 0; shelfMat.emissiveIntensity = 0; beamMat.uniforms.k.value = 0;
@@ -206,7 +206,7 @@ export function buildMama(THREE, TL) {
     hero.userData.draw(Object.assign({ view: 'front', pose, eyes: 'wide', mouth: 'tight' }, extra));
     put(hero, -1.17, -0.42, 2.86, c, Math.PI / 2);
     const [sx, sy] = shake(t, (extra.jolt || 0) * 0.004 + 0.0012);
-    cam(c, [-0.69 + sx, 0.88 + sy, 2.9 - u * 0.03], [-1.17, 0.84, 2.86], 64);
+    cam(c, [-0.69 + sx, 0.88 + sy, 2.9 - (u % 5) * 0.03], [-1.17, 0.84, 2.86], 64);
     if (extra.phone) { phoneLight.position.set(-1.0, 0.62, 2.9); phoneLight.intensity = 0.35 * extra.phone; }
     return { focus: 0.48, aperture: 0.003, bloom: 0.45 + 0.25 * (extra.phone || 0) };
   }
@@ -272,6 +272,98 @@ export function buildMama(THREE, TL) {
     cam(c, [-1.02 + sx + k * 0.05, 1.05 + sy, 3.2], [-0.4, 1.05, 3.24], 34);
     return { focus: 0.4, aperture: 0.004, bloom: 0.25 };
   };
+
+  // ---------- серия 4 (выбор 2 «позвонить на рабочий»): телефон на полке у двери, звонок, пять ударов ----------
+  if (TL.number === 4) {
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.5), new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 0.7 }));
+    shelf.position.set(0.5, 0.95, 5.3); shelf.castShadow = shelf.receiveShadow = true; scene.add(shelf);
+    const scrMat = new THREE.MeshStandardMaterial({ color: 0x0a0c12, emissive: 0xbcd8ff, emissiveIntensity: 0 });
+    const ph4 = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.012, 0.15), [0, 0, scrMat, 0, 0, 0].map(m => m || new THREE.MeshStandardMaterial({ color: 0x111317, roughness: .4 })));
+    scene.add(ph4);
+    const ph4Light = new THREE.PointLight(0xbcd8ff, 0, 2.2, 2); scene.add(ph4Light);
+    const wordsAt = n => (LN(n).knocks || []).map(w => wordT(n, w));
+    KNOCKS.length = 0; KNOCKS.push(...wordsAt(15), ...wordsAt(16));
+    screenOn = t => (t >= LN(1).start && t < LN(14).start) ? 1 : 0;
+    const tRing = LN(3).start, tPick = wordT(5, 'подняла');
+    function phoneState(t) {   // где «рабочий» телефон: звонит на полке → у неё в руке
+      const ringing = t >= tRing && t < tPick + 0.3;
+      const fl = ringing ? (Math.sin(t * 18) > 0 ? 1 : 0.35) : 0;
+      ph4.visible = t < tPick; ph4.position.set(0.5 + (ringing ? Math.sin(t * 90) * 0.003 : 0), 0.972, 5.3); ph4.rotation.set(0, 0.3, 0);
+      scrMat.emissiveIntensity = 2.2 * fl; ph4Light.position.set(0.48, 1.05, 5.3); ph4Light.intensity = 1.6 * fl;
+      return ringing;
+    }
+    // маска щели: камера стоит в самой щели, края дверец — тёмные размытые полосы по бокам кадра
+    const maskTex = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 16; const g = c.getContext('2d');
+      const gr = g.createLinearGradient(0, 0, 512, 0); gr.addColorStop(0, 'rgba(6,4,3,1)'); gr.addColorStop(.17, 'rgba(6,4,3,1)'); gr.addColorStop(.3, 'rgba(6,4,3,0)'); gr.addColorStop(.7, 'rgba(6,4,3,0)'); gr.addColorStop(.83, 'rgba(6,4,3,1)'); gr.addColorStop(1, 'rgba(6,4,3,1)');
+      g.fillStyle = gr; g.fillRect(0, 0, 512, 16); g.fillStyle = 'rgba(70,45,25,.55)'; g.fillRect(90, 0, 8, 16); g.fillRect(414, 0, 8, 16);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    const mask = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: maskTex, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+    mask.renderOrder = 999; mask.visible = false; scene.add(mask);
+    function slitOut(c, t, look, fov, sh = 0) {
+      const [sx, sy] = shake(t, sh);
+      cam(c, [-0.6 + sx, 1.1 + sy, 3.215], look, fov);
+      const d = 0.05, hgt = 2 * d * Math.tan(fov * Math.PI / 360);
+      mask.visible = true; mask.position.copy(c.position).add(new THREE.Vector3(0, 0, -d).applyQuaternion(c.quaternion));
+      mask.quaternion.copy(c.quaternion); mask.scale.set(hgt * c.aspect * 1.02, hgt * 1.02, 1);
+      hallWarm.intensity = 1.6; hemi.intensity = 0.8; night.intensity = 3.6;
+    }
+    const S4 = {};
+    S4.fingers = (c, t, u) => {
+      if (lineK(1, t) > 0.55) return heroCloset(c, t, u, 'fist', { phone: .55, eyes: 'wide', mouth: 'tight', pale: 0.5 });
+      fingers.userData.draw({ curl: 1 }); doorR.rotation.y = -0.05;
+      put(fingers, -0.7, 1.05 - 0.15, 3.32, c, -Math.PI / 2);
+      phoneLight.position.set(-1.05, 0.9, 3.05); phoneLight.intensity = 0.45;
+      cam(c, [-0.97 + u * 0.02, 1.05, 3.2], [-0.4, 1.05, 3.24], 34);
+      return { focus: 0.4, aperture: 0.004, bloom: 0.25 };
+    };
+    S4.ring = (c, t, u, n, S) => {   // в щель: на полке у двери вспыхивает и дрожит телефон; её рука ещё в щели
+      phoneState(t); fingers.userData.draw({ curl: 1 }); doorR.rotation.y = -0.05;
+      creature.userData.draw({ view: 'side', tilt: 0.2 }); put(creature, -0.2, 0, 3.75, c);
+      slitOut(c, t, [0.5, 1.0, 5.3], 34, t - LN(3).start < 0.6 ? 0.004 : 0.001);
+      return { focus: 2.3, aperture: 0.003, bloom: 0.7 };
+    };
+    S4.withdraw = (c, t, u) => {   // пальцы уходят, она идёт к двери
+      phoneState(t); const k = lineK(4, t);
+      doorR.rotation.y = -0.05 * (1 - ease(k * 2));
+      creature.userData.draw({ view: 'back', phase: Math.round(t * 6) % 7 });
+      put(creature, lerp(-0.2, 0.25, ease(k)), 0, lerp(3.75, 4.85, ease(k)), c);
+      slitOut(c, t, [0.3, 1.0, 5.0], 40);
+      return { focus: 1.8, aperture: 0.003, bloom: 0.6 };
+    };
+    S4.answer = (c, t, u) => {   // берёт телефон, подносит к уху; экран светит ей в лицо
+      const ringing = phoneState(t), picked = t >= wordT(5, 'подняла');
+      creature.userData.draw(picked ? { view: 'front', tilt: 0.35, phone: 1 } : { view: 'side', tilt: 0.2 });
+      put(creature, 0.25, 0, 4.95, c);
+      if (picked) { ph4Light.position.set(0.32, 1.45, 4.75); ph4Light.intensity = 0.3; }
+      slitOut(c, t, [0.3, 1.2, 5.0], 32);
+      return { focus: 2.0, aperture: 0.003, bloom: 0.35 };
+    };
+    S4.closet = (c, t, u, n) => {
+      if (n === 6) return heroCloset(c, t, u, 'fist', { phone: .55, eyes: 'wide', mouth: 'tight' });
+      if (n === 7) return heroCloset(c, t, u, 'fist', { phone: .55, eyes: 'wide', mouth: 'o', pale: 0.6, jolt: 0.3 });
+      if (n === 8) return heroCloset(c, t, u, 'mouth', { phone: .5, eyes: 'wide', pale: 1, jolt: 0.5 });
+      return heroCloset(c, t, u, 'fist', { phone: .7, eyes: 'wide', mouth: 'o', pale: 0.8 });
+    };
+    S4.look = (c, t, u, n) => {
+      if (n === 13) return heroCloset(c, t, u, 'fist', { phone: .9, eyes: 'wide', mouth: 'tight', pale: 1 });
+      const tw = wordT(12, 'посмотрел'), k = ease((t - tw) / 0.8);
+      creature.userData.draw(k > 0.5 ? { view: 'front', tilt: 0.45 } : { view: 'front', tilt: 0.35, phone: 0.3 });
+      put(creature, lerp(0.1, 0.05, ease(lineK(12, t))), 0, lerp(4.95, 4.1, ease(lineK(12, t))), c);
+      slitOut(c, t, [0.1, 1.25, 4.1], lerp(40, 30, k), t > tw ? 0.002 : 0);
+      return { focus: 1.4, aperture: 0.003, bloom: 0.6 };
+    };
+    S4.knock = (c, t, u, n, S) => {   // изнутри: дверцы вздрагивают на каждый удар; после «пять» — глаз в щели
+      const tFive = (KNOCKS[KNOCKS.length - 1] ?? 1e9);
+      if (t > tFive + 0.9) return slitPOV(c, t, u, true, -0.625, 0.04);
+      const [sx, sy] = shake(t, S.kj * (t > tFive - 0.05 ? 0.012 : 0.006));
+      phoneLight.position.set(-0.95, 1.0, 3.0); phoneLight.intensity = 0.25 + S.kj * 0.4; slitLight.intensity = 0.5;
+      cam(c, [-1.0 + sx, 1.0 + sy, 3.185], [-0.4, 1.0, 3.185], 44);
+      return { focus: 0.55, aperture: 0.003, bloom: 0.5 };
+    };
+    for (const k of Object.keys(S4)) { const f = S4[k]; S4[k] = (...a) => { mask.visible = false; return f(...a); }; }
+    for (const k of Object.keys(SHOTS)) delete SHOTS[k];
+    Object.assign(SHOTS, S4);
+  }
   return {
     scene, list: Object.keys(SHOTS), has: n => n in SHOTS,
     shot(name, info, c) {
