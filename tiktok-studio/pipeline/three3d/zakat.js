@@ -1,6 +1,6 @@
 // «Идти за закатом»: бесконечная равнина на границе дня и ночи, колонна, кадры серии 1.
 // Оси: колонна идёт в −z (в ночь), солнце позади, со стороны +z, почти на горизонте. y — вверх, метры.
-import { drawLeva, drawMisha, drawElder, drawWalker, drawSled } from './zchars.js';
+import { drawLeva, drawMisha, drawElder, drawWalker, drawSled, drawMom, drawCompass, drawBarrel } from './zchars.js';
 
 export function buildZakat(THREE, TL) {
   const scene = new THREE.Scene();
@@ -16,11 +16,11 @@ export function buildZakat(THREE, TL) {
   function cv(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw && draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData = { c, g }; return t; }
 
   // ---------- небо ----------
-  const skyU = { sunDir: { value: SUN }, heat: { value: 1 } };
+  const skyU = { sunDir: { value: SUN }, heat: { value: 1 }, day: { value: 0 } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU,
     vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec3 vD; uniform vec3 sunDir; uniform float heat;
+    fragmentShader: `varying vec3 vD; uniform vec3 sunDir; uniform float heat; uniform float day;
       float hash(vec3 p){ p = fract(p*0.3183099+.1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
       void main(){
         vec3 d = normalize(vD); float h = d.y, sd = dot(d, sunDir);
@@ -33,7 +33,9 @@ export function buildZakat(THREE, TL) {
         col += vec3(1.,.85,.6) * smoothstep(.9994,.9997,sd) * 2.2 * heat + vec3(1.,.6,.3) * pow(max(sd,0.),900.) * 1.2 * heat;
         float st = hash(floor(d*520.)); float tw = step(.9965, st) * (st-.9965)*280.;
         col += vec3(.85,.9,1.) * tw * (1.-side) * clamp(h*6.,0.,1.);
-        col = mix(col, vec3(.09,.06,.08), smoothstep(0.,-.08,h));
+        vec3 dc = mix(vec3(.62,.76,.92), vec3(.16,.36,.74), clamp(h*1.6,0.,1.)) + vec3(1.,.95,.8)*pow(max(sd,0.),40.)*.5 + vec3(1.,.98,.9)*smoothstep(.9990,.9994,sd)*3.;
+        col = mix(col, dc, day);
+        col = mix(col, mix(vec3(.09,.06,.08), vec3(.35,.36,.38), day), smoothstep(0.,-.08,h));
         gl_FragColor = vec4(col,1.);
         #include <colorspace_fragment>
       }`
@@ -163,7 +165,7 @@ export function buildZakat(THREE, TL) {
   sunBall.position.set(120, 18, 42); sunBall.scale.set(60, 60, 1); space.add(sunBall);
 
   // ---------- вырезки ----------
-  const SHY = Math.atan2(SUN.x, SUN.z);   // поворот «теневых» копий лицом к солнцу (плоский профиль иначе не отбрасывает тень)
+  let SHY = Math.atan2(SUN.x, SUN.z);   // поворот «теневых» копий лицом к солнцу (плоский профиль иначе не отбрасывает тень)
   function cutMat(tex) {
     return new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: .03, roughness: 1, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: .32 });
   }
@@ -233,10 +235,11 @@ export function buildZakat(THREE, TL) {
 
   function state(t) {
     hideAll(); space.visible = false; land.visible = true; sky.visible = true; scene.fog = FOG; scene.background = null;
-    skyU.heat.value = 1; sun.intensity = 3.2; hemi.intensity = .55; nightRim.intensity = .6; renderer_exposure = 1;
-    fireAnim(t, 1);
+    skyU.heat.value = 1; skyU.day.value = 0; skyU.sunDir.value = SUN; SHY = Math.atan2(SUN.x, SUN.z); sun.color.set(0xffa060); hemi.color.set(0x8a6a9a); hemi.groundColor.set(0x3a2418); FOG.color.set(0x2c1c24); FOG.density = .0045; sun.intensity = 3.2; hemi.intensity = .55; nightRim.intensity = .6; renderer_exposure = 1;
+    fireAnim(t, 1); hooks.forEach(h => h());
   }
   let renderer_exposure = 1;
+  const hooks = [];
 
   // ---------- кадры ----------
   const SHOTS = {};
@@ -380,6 +383,211 @@ export function buildZakat(THREE, TL) {
     return { focus: 5.5, aperture: .001, bloom: .9 };
   };
 
+
+  // ================= СЕРИЯ 2: ночь, город-воспоминание, бочка с огнём и люк =================
+  if (TL.number === 2) {
+    hooks.push(() => { city.visible = false; night2.visible = false; compassM.visible = false; breathS.forEach(b => b.visible = false); });
+    // ---------- город 8 лет назад (стоит отдельно, земля пустоши в этих кадрах скрыта) ----------
+    const city = new THREE.Group(); scene.add(city); city.visible = false;
+    const asph = cv(512, 512, (g, w, h) => { g.fillStyle = '#4a4a4e'; g.fillRect(0, 0, w, h); for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '20,20,24' : '120,120,125'},${rnd() * .15})`; g.fillRect(rnd() * w, rnd() * h, 2, 2); } g.fillStyle = '#d8d0b0'; g.fillRect(w / 2 - 4, 0, 8, h * .5); });
+    asph.wrapS = asph.wrapT = THREE.RepeatWrapping; asph.repeat.set(1, 30);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(9, 300).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: asph, roughness: .9 })); road.receiveShadow = true; city.add(road);
+    const tileT = cv(256, 256, (g, w, h) => { g.fillStyle = '#9a958c'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(40,35,30,.4)'; g.lineWidth = 3; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, h); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); } });
+    tileT.wrapS = tileT.wrapT = THREE.RepeatWrapping; tileT.repeat.set(3, 100);
+    for (const sx of [-1, 1]) { const sw = new THREE.Mesh(new THREE.BoxGeometry(6, .15, 300), new THREE.MeshStandardMaterial({ map: tileT, roughness: .9 })); sw.position.set(sx * 7.5, .075, 0); sw.receiveShadow = true; city.add(sw); }
+    const winT = (col) => cv(256, 512, (g, w, h) => { g.fillStyle = col; g.fillRect(0, 0, w, h); for (let y = 20; y < h; y += 64) for (let x = 16; x < w; x += 60) { g.fillStyle = rnd() < .2 ? '#e8d9a0' : '#2c3a48'; g.fillRect(x, y, 34, 40); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x, y + 38, 34, 4); } g.fillStyle = 'rgba(0,0,0,.08)'; for (let y = 0; y < h; y += 64) g.fillRect(0, y, w, 3); });
+    const bcols = ['#c9b79a', '#a9b6b8', '#d0a98a', '#b9bfa0'];
+    for (const sx of [-1, 1]) for (let z = -140, k = 0; z < 140; k++) {
+      const wd = 14 + rnd() * 14, hg = 12 + Math.floor(rnd() * 4) * 6, dp = 12;
+      const t = winT(bcols[k % 4]); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(wd / 6, hg / 6);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(dp, hg, wd), new THREE.MeshStandardMaterial({ map: t, roughness: .85 }));
+      b.position.set(sx * (10.5 + dp / 2), hg / 2, z + wd / 2); b.castShadow = b.receiveShadow = true; city.add(b); z += wd + 2 + rnd() * 4;
+    }
+    // остановка, фонарь-столб и уличные часы
+    const metal = new THREE.MeshStandardMaterial({ color: 0x3e4a52, roughness: .5, metalness: .4 });
+    const stop = new THREE.Group(); stop.position.set(7.6, .15, 0); city.add(stop);
+    for (const z of [-1.6, 1.6]) { const pz = new THREE.Mesh(new THREE.BoxGeometry(.08, 2.4, .08), metal); pz.position.set(.9, 1.2, z); pz.castShadow = true; stop.add(pz); }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.6, .08, 3.6), new THREE.MeshStandardMaterial({ color: 0x8a3a2a, roughness: .6 })); roof.position.set(.6, 2.42, 0); roof.castShadow = true; stop.add(roof);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(.03, 1.8, 3.2), new THREE.MeshStandardMaterial({ color: 0x9fc0d0, transparent: true, opacity: .35, roughness: .1 })); glass.position.set(1.3, 1.3, 0); stop.add(glass);
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(.45, .08, 2.6), new THREE.MeshStandardMaterial({ color: 0x6b4a2e })); bench.position.set(1.05, .45, 0); bench.castShadow = true; stop.add(bench);
+    const POLE = new THREE.Vector3(5.2, .15, 3.4);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .1, 6, 8), metal); pole.position.copy(POLE).setY(3.15); pole.castShadow = true; city.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, .06, .06), metal); arm.position.copy(POLE).add(new THREE.Vector3(-.7, 5.9, 0)); arm.castShadow = true; city.add(arm);
+    const clockTex = cv(256, 256); const CLOCK = new THREE.Vector3(5.4, .15, -3.2);
+    const cpost = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 2.6, 8), metal); cpost.position.copy(CLOCK).setY(1.45); cpost.castShadow = true; city.add(cpost);
+    const cface = new THREE.Mesh(new THREE.CylinderGeometry(.38, .38, .12, 32), [metal, new THREE.MeshStandardMaterial({ map: clockTex, emissive: 0xffffff, emissiveMap: clockTex, emissiveIntensity: .25 }), new THREE.MeshStandardMaterial({ map: clockTex })]);
+    cface.rotation.set(Math.PI / 2, 0, 0); cface.rotateZ(0); cface.position.copy(CLOCK).setY(3.0); cface.castShadow = true; city.add(cface);
+    let clockKey = -1;
+    function clockTime(hours) {   // часы на площади идут, тень — нет
+      const k = Math.round(hours * 60); if (k === clockKey) return; clockKey = k;
+      const { g } = clockTex.userData; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#f3eedd'; g.fillRect(0, 0, 256, 256);
+      g.save(); g.translate(128, 128); g.rotate(Math.PI);   // нижняя грань цилиндра смотрит на камеру «вверх ногами»
+      g.strokeStyle = '#1a1a1a'; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.lineWidth = 8; g.beginPath(); g.moveTo(Math.sin(a) * 100, -Math.cos(a) * 100); g.lineTo(Math.sin(a) * 118, -Math.cos(a) * 118); g.stroke(); }
+      const hA = (hours % 12) / 12 * Math.PI * 2, mA = (hours % 1) * Math.PI * 2;
+      g.lineCap = 'round'; g.lineWidth = 12; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.sin(hA) * 62, -Math.cos(hA) * 62); g.stroke();
+      g.lineWidth = 7; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.sin(mA) * 100, -Math.cos(mA) * 100); g.stroke(); g.restore(); clockTex.needsUpdate = true;
+    }
+    // трамвай
+    const tramT = cv(512, 256, (g, w, h) => { g.fillStyle = '#c8402e'; g.fillRect(0, 0, w, h); g.fillStyle = '#efe3c4'; g.fillRect(0, 40, w, 110); g.fillStyle = '#2c3a48'; for (let x = 20; x < w; x += 70) g.fillRect(x, 50, 52, 88); g.fillStyle = '#8a2a1e'; g.fillRect(0, 200, w, 12); });
+    const tram = new THREE.Mesh(new THREE.BoxGeometry(2.5, 3.1, 14), new THREE.MeshStandardMaterial({ map: tramT, roughness: .6 })); tram.castShadow = true; city.add(tram);
+    // провода
+    const wm = new THREE.LineBasicMaterial({ color: 0x222222 });
+    for (const x of [-1.2, 1.2]) city.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 6, -150), new THREE.Vector3(x, 6, 150)]), wm));
+    const SUNH = new THREE.Vector3(.42, .86, .3).normalize();
+    function cityLight() {
+      land.visible = false; city.visible = true; skyU.day.value = 1; skyU.sunDir.value = SUNH; SHY = Math.atan2(SUNH.x, SUNH.z);
+      sun.color.set(0xfff0d8); sun.intensity = 3.0; sun.target.position.set(5, 0, 0); sun.position.copy(sun.target.position).addScaledVector(SUNH, 120);
+      hemi.color.set(0xbfd6f0); hemi.groundColor.set(0x6a6050); hemi.intensity = .9; nightRim.intensity = 0;
+      FOG.color.set(0xb8c6d6); FOG.density = .006;
+    }
+    const mom = cutout(600, 1400, .78, 1.8, drawMom);
+    const kid = cutout(600, 1400, .56, 1.3, drawLeva);
+    // ---------- ночь: бочка, люк, следы ----------
+    const night2 = new THREE.Group(); scene.add(night2); night2.visible = false;
+    const barTex = cv(1024, 512);
+    let barKey = -1; const barrelReveal = k => { const q = Math.round(k * 40); if (q === barKey) return; barKey = q; const { g } = barTex.userData; g.setTransform(1, 0, 0, 1, 0, 0); drawBarrel(g, { reveal: q / 40 }); barTex.needsUpdate = true; };
+    barrelReveal(0);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.32, .3, .9, 32, 1, true), new THREE.MeshStandardMaterial({ map: barTex, roughness: .8, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: barTex, emissiveIntensity: .3 }));
+    barrel.position.copy(FIRE).setY(.45); barrel.castShadow = true; night2.add(barrel);
+    const rivT = cv(256, 256, (g) => { g.fillStyle = '#2a2a2e'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#141416'; g.lineWidth = 6; for (const r of [40, 80, 118]) { g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); } for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; g.fillStyle = '#4a4a50'; g.beginPath(); g.arc(128 + Math.cos(a) * 112, 128 + Math.sin(a) * 112, 7, 0, 7); g.fill(); } g.fillStyle = '#3a3a3e'; g.fillRect(70, 120, 116, 16); });
+    const HATCH = FIRE.clone().add(new THREE.Vector3(.95, 0, .7));
+    const hatch = new THREE.Mesh(new THREE.CylinderGeometry(.46, .46, .05, 40), [new THREE.MeshStandardMaterial({ color: 0x2a2a2e, metalness: .6, roughness: .5 }), new THREE.MeshStandardMaterial({ map: rivT, metalness: .5, roughness: .6, emissive: 0xff6020, emissiveIntensity: .04 }), new THREE.MeshStandardMaterial({ color: 0x111111 })]);
+    hatch.position.copy(HATCH).setY(.025); hatch.receiveShadow = true; night2.add(hatch);
+    const steamTex = cv(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(235,240,250,.55)'); gr.addColorStop(1, 'rgba(235,240,250,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+    const steam = [0, 1, 2, 3, 4].map(i => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamTex, transparent: true, depthWrite: false })); night2.add(sp); return sp; });
+    function steamAnim(t) { steam.forEach((sp, i) => { const k = ((t * .35 + i / 5) % 1); sp.position.copy(HATCH).add(new THREE.Vector3(Math.sin(t + i) * .15 * k, .05 + k * 1.4, Math.cos(t * .7 + i) * .1 * k)); sp.scale.setScalar(.3 + k * .9); sp.material.opacity = (1 - k) * .3; }); }
+    // следы на инее: от бочки — дальше в ночь
+    const fp = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a3550, roughness: 1 }), 60);
+    for (let i = 0; i < 60; i++) { const d = .6 + i * .38, side = i % 2 ? .1 : -.1; const dir = new THREE.Vector3(-.45, 0, -1).normalize(); const pos = FIRE.clone().addScaledVector(dir, d).add(new THREE.Vector3(side, .012, 0));
+      m4.compose(pos, q.setFromEuler(e.set(0, Math.atan2(dir.x, dir.z), 0)), new THREE.Vector3(.055, 1, .12)); fp.setMatrixAt(i, m4); }
+    night2.add(fp);
+    // пар изо рта
+    const breathS = [0, 1, 2].map(() => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: steamTex, transparent: true, depthWrite: false })); scene.add(sp); sp.visible = false; return sp; });
+    function breathAt(t, pos, dir) { breathS.forEach((sp, i) => { const k = ((t * .8 + i / 3) % 1); sp.visible = true; sp.position.copy(pos).addScaledVector(dir, k * .5).add(new THREE.Vector3(0, k * .15, 0)); sp.scale.setScalar(.1 + k * .35); sp.material.opacity = (1 - k) * .7; }); }
+    const SUNN = new THREE.Vector3(SUN.x, -.05, SUN.z).normalize();
+    function nightLight(t, fk = .8) {
+      land.visible = true; night2.visible = true; skyU.heat.value = .35; skyU.sunDir.value = SUNN; sun.intensity = .35; sun.color.set(0xff8050);
+      hemi.color.set(0x3a4a7a); hemi.groundColor.set(0x12141e); hemi.intensity = .5; nightRim.intensity = 1.0;
+      FOG.color.set(0x0a0f1c); FOG.density = .01; fireAnim(t, fk); if (fk < .5) fireGlow.scale.setScalar(2.2);
+    }
+    const compassM = cutout(900, 900, .3, .3, drawCompass); compassM.userData.shadow.visible = false;
+    function compassIn(c, p) {   // компас крупно, в нижней части кадра перед камерой
+      compassM.userData.draw(p); compassM.visible = true; compassM.userData.face = false;
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(c.quaternion);
+      compassM.position.copy(c.position).addScaledVector(fwd, .42).addScaledVector(up, -.2); compassM.quaternion.copy(c.quaternion);
+    }
+    const PATH = t => FIRE.clone().add(new THREE.Vector3(18, 0, 40)).addScaledVector(new THREE.Vector3(-18, 0, -40).normalize(), t * .9);   // путь к огню
+    const S2 = {};
+    S2.carry = (c, t, u, n) => {
+      nightLight(t); const p0 = PATH(t), ph = PHQ(t * 5);
+      leva.userData.draw({ view: 'side', pose: 'walk', phase: ph, carry: 1, whisper: n === 3 && Math.sin(t * 20) > 0, mishaFrost: n === 3, rim: 'left' });
+      put(leva, p0.x, 0, p0.z, c); sunAt(p0.x, p0.z);
+      const side = new THREE.Vector3(40, 0, -18).normalize();
+      if (n === 1) { const cp = p0.clone().addScaledVector(side, 5.5); cam(c, [cp.x, 1.4, cp.z], [p0.x, 1.0, p0.z], 44); return { focus: 5.5, aperture: .002, bloom: .7 }; }
+      const cp = p0.clone().addScaledVector(side, 1.9); cam(c, [cp.x, 1.55, cp.z], [p0.x, 1.45, p0.z], 40);
+      breathAt(t, p0.clone().add(new THREE.Vector3(0, 1.5, 0)), new THREE.Vector3(-18, 0, -40).normalize());
+      return { focus: 1.9, aperture: .004, bloom: .7 };
+    };
+    S2.frost = (c, t, u) => {
+      nightLight(t); const p0 = PATH(t);
+      leva.userData.draw({ view: 'front', pose: 'walk', phase: PHQ(t * 5), frost: 1, eyes: 'shut', mouth: 'tight', rim: 'back' });
+      put(leva, p0.x, 0, p0.z, c); sunAt(p0.x, p0.z);
+      const fwd = new THREE.Vector3(-18, 0, -40).normalize(); const cp = p0.clone().addScaledVector(fwd, 2.1);
+      const [sx, sy] = shake(t, .003);
+      cam(c, [cp.x + sx, 1.45 + sy, cp.z], [p0.x, 1.3, p0.z], 44);
+      breathAt(t, p0.clone().add(new THREE.Vector3(0, 1.38, 0)).addScaledVector(fwd, .12), fwd);
+      return { focus: 2.1, aperture: .004, bloom: .5 };
+    };
+    S2.street = (c, t, u, n) => {
+      cityLight(); clockTime(11 - .05 + (n === 4 ? 0 : 0));
+      const L4 = LN(4); tram.position.set(1.8, 1.7, lerp(-70, -14, ease((t - L4.start) / (L4.end - L4.start))));
+      mom.userData.draw({ pose: 'stand', mouth: 'smile' }); kid.userData.draw({ view: 'front', kid: 1, mouth: 'smile', eyes: 'dot' });
+      put(mom, 5.4, .15, .6, c); put(kid, 4.75, .15, .7, c);
+      if (n === 4) { cam(c, [2.6, 1.5, -6.5 + u * .15], [5.0, 1.3, .4], 44); return { focus: 7, aperture: .0015, bloom: .4 }; }
+      tram.position.z = -14;
+      const tw = wordT(5, 'останов'), k = ease((t - tw + .3) / 1.6);
+      kid.userData.draw({ view: 'front', kid: 1, mouth: k > .5 ? 'o' : 'smile', eyes: k > .5 ? 'wide' : 'dot' });
+      const look = new THREE.Vector3(5.0, 1.3, .4).lerp(new THREE.Vector3(3, 1.4, -5).addScaledVector(SUNH, 60), k);
+      cam(c, [3, 1.4, -5], look.toArray(), lerp(44, 50, k));
+      return { focus: 6, aperture: .0015, bloom: lerp(.4, .9, k) };
+    };
+    S2.shadow = (c, t, u, n) => {
+      cityLight(); tram.position.set(1.8, 1.7, -14);
+      if (n === 6) {
+        const talk = Math.sin(t * 22) > -.1;
+        mom.userData.draw({ pose: 'point', mouth: talk ? 'o' : 'smile' }); kid.userData.draw({ view: 'front', kid: 1, mouth: 'line', eyes: 'wide' });
+        put(mom, 5.4, .15, .6, c); put(kid, 4.75, .15, .7, c); clockTime(11.1);
+        cam(c, [4.9, 1.45, -2.2], [5.2, 1.4, .6], 40); return { focus: 2.8, aperture: .003, bloom: .4 };
+      }
+      // часы бегут (таймлапс), тень от столба стоит
+      clockTime(11.2 + (t - LN(7).start) * 1.4);
+      cam(c, [6.6, 5.2, -5.6], [5.6, .2, 1.2], 44);
+      return { focus: 6.5, aperture: 0, bloom: .35 };
+    };
+    S2.pack = (c, t, u, n) => {
+      cityLight(); tram.visible = false; clockTime(19.4);
+      kid.userData.draw({ view: 'front', kid: 1, mouth: 'line', eyes: 'wide' });
+      if (n === 8) { mom.userData.draw({ pose: 'give', mouth: 'smile' }); put(mom, 5.0, .15, .6, c); put(kid, 5.75, .15, .7, c); cam(c, [5.35, 1.1, -2.4 + u * .1], [5.35, .95, .6], 42); return { focus: 3, aperture: .003, bloom: .4 }; }
+      const talk = t < LN(9).end && Math.sin(t * 22) > -.1;
+      mom.userData.draw({ pose: 'give', mouth: talk ? 'o' : 'smile', eyes: 'tear' }); put(mom, 5.0, .15, .6, c);
+      cam(c, [5.05, 1.32, -.75], [5.0, 1.3, .6], 40); return { focus: 1.35, aperture: .004, bloom: .45 };
+    };
+    S2.compass = (c, t, u, n) => {
+      if (n === 10) {
+        cityLight(); tram.visible = false; clockTime(19.5);
+        cam(c, [5.6, 1.15, -1.2], [5.2, .9, 1.5], 44);
+        compassIn(c, { ang: 2.35 + Math.sin(t * 3) * .04, kid: 1 });
+        return { focus: .45, aperture: .006, bloom: .35 };
+      }
+      // три года назад: мама стоит, колонна уходит
+      const zc = -t * V; placeCrowd(c, zc + 12 - (t - LN(11).start) * V * 2, t); sunAt(1, zc);
+      mom.userData.draw({ pose: 'stand', mouth: 'line', rim: 'left' }); put(mom, 1.6, 0, zc + 8, c);
+      cam(c, [3.6, 1.4, zc + 11.5], [1.0, 1.15, zc + 4], 44);
+      return { focus: 7.5, aperture: .0015, bloom: .6 };
+    };
+    S2.compassnow = (c, t, u) => {
+      nightLight(t); const p0 = PATH(LN(12).end); sunAt(p0.x, p0.z);
+      cam(c, [p0.x, 1.45, p0.z], [FIRE.x, .9, FIRE.z], 40);
+      const k = clamp((t - wordT(12, 'показыва')) / 1.2), tr = Math.sin(t * 17) * .35 * (1 - k) + Math.sin(t * 5) * .1;
+      const toFire = 0;   // стрелка смотрит вперёд-вверх в кадре = на огонь
+      compassIn(c, { ang: lerp(1.2, toFire, ease(k)) + tr, frost: 1, glow: k });
+      return { focus: .45, aperture: .004, bloom: .5 };
+    };
+    S2.fire = (c, t, u, n) => {
+      nightLight(t, n === 13 ? .55 : .25); steamAnim(t); sunAt(FIRE.x, FIRE.z);
+      if (n === 13) {
+        const p0 = FIRE.clone().add(new THREE.Vector3(2.2, 0, 4.0)).lerp(FIRE.clone().add(new THREE.Vector3(1.4, 0, 2.0)), ease(lineK(13, t)));
+        leva.userData.draw({ view: 'side', pose: 'walk', phase: PHQ(t * 4), carry: 1, mishaEyes: 'shut', mishaFrost: 1, rim: 'left' }); put(leva, p0.x, 0, p0.z, c);
+        cam(c, [FIRE.x + 5.5, 1.9, FIRE.z + 4.5], [FIRE.x + .4, .7, FIRE.z - .6], 46);
+        return { focus: 6, aperture: .0015, bloom: .45 };
+      }
+      barrelReveal(clamp((t - wordT(14, 'написан') - .3) / 2.2));
+      const cp = FIRE.clone().add(new THREE.Vector3(1.4, .75, 2.05));
+      barrel.rotation.y = Math.atan2(cp.x - FIRE.x, cp.z - FIRE.z) - Math.PI;
+      cam(c, [cp.x, cp.y + .25, cp.z], [FIRE.x, -.2, FIRE.z], 38);
+      return { focus: 1.3, aperture: .003, bloom: .3 };
+    };
+    S2.hatch = (c, t, u) => {
+      nightLight(t, .35); steamAnim(t); sunAt(FIRE.x, FIRE.z);
+      barrelReveal(1);
+      const tm = wordT(15, 'миша');
+      if (t < tm - .1) { cam(c, [HATCH.x + .9, 1.5, HATCH.z + .9], [HATCH.x, 0, HATCH.z], 46); return { focus: 1.6, aperture: .003, bloom: .35 }; }
+      const p0 = HATCH.clone().add(new THREE.Vector3(.4, 0, .6));
+      misha.userData.draw({ view: 'front', eyes: 'shut', frost: 1, mouth: 'line' }); put(misha, p0.x, .45, p0.z, c);
+      const [sx, sy] = shake(t, hitAmt(t, 15) * 2), dz = 1.45 - (t - tm) * .06;
+      cam(c, [p0.x + .35 + sx, 1.45 + sy, p0.z + dz], [p0.x, 1.5, p0.z], 38);
+      return { focus: 1.5, aperture: .004, bloom: .35 };
+    };
+    S2.choicebg = (c, t, u) => {
+      nightLight(t, .6); steamAnim(t); barrelReveal(1); sunAt(FIRE.x, FIRE.z);
+      const p0 = HATCH.clone().add(new THREE.Vector3(.4, 0, .6));
+      leva.userData.draw({ view: 'side', pose: 'stand', carry: 1, mishaEyes: 'shut', mishaFrost: 1, rim: 'left' }); put(leva, p0.x, 0, p0.z, c);
+      cam(c, [FIRE.x + 4.5, 2.6, FIRE.z + 5], [FIRE.x - 1, .5, FIRE.z - 2], 46);
+      return { focus: 6, aperture: .001, bloom: .5 };
+    };
+    for (const k of Object.keys(SHOTS)) delete SHOTS[k];
+    Object.assign(SHOTS, S2);
+  }
   return {
     scene, list: Object.keys(SHOTS), has: n => n in SHOTS,
     shot(name, info, c) {

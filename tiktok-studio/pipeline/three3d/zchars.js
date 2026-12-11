@@ -67,9 +67,21 @@ export function drawLeva(g, p = {}) {
     const lean = pose === 'run' ? .16 : pose === 'walk' ? .05 : 0;
     legsWalk(g, pose === 'stand' ? 0 : ph * (pose === 'run' ? 1 : 1), 300, 960, 360, 30, '#2c211b', '#3d3a44');
     g.save(); g.translate(300, 980); g.rotate(lean); g.translate(-300, -980);
+    if (p.carry) {   // Миша на спине: ноги свисают, голова у левого плеча
+      limb(g, [[200, 760], [150, 840], [160, 960]], 26, '#3a3d4a'); blob(g, 168, 968, 30, 16, '#2c211b', 7);
+      g.beginPath(); g.moveTo(140, 470); g.bezierCurveTo(250, 440, 280, 520, 270, 790); g.lineTo(140, 800); g.closePath(); g.fillStyle = COAT_M; g.fill(); outline(g, 10);
+      blob(g, 190, 360, 112, 118, SKIN, 10);
+      g.beginPath(); g.moveTo(80, 370); g.bezierCurveTo(70, 220, 300, 200, 300, 330); g.lineTo(130, 330); g.closePath(); g.fillStyle = HAT; g.fill(); outline(g, 9);
+      blob(g, 110, 400, 34, 58, HAT, 8, .2);
+      if (p.mishaEyes === 'shut') { g.beginPath(); g.moveTo(222, 382); g.quadraticCurveTo(240, 372, 256, 382); outline(g, 7); }
+      else { g.beginPath(); g.arc(240, 380, 11, 0, 7); g.fillStyle = INK; g.fill(); }
+      if (p.mishaFrost) { g.fillStyle = 'rgba(235,245,255,.85)'; for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(120 + i * 13, 300 + Math.sin(i * 2.3) * 14, 5 + (i % 3) * 2, 0, 7); g.fill(); } }
+      if (p.whisper) blob(g, 268, 425, 9, 12, INK, 3);
+    } else {
     // рюкзак
     g.beginPath(); g.roundRect(150, 500, 120, 260, 26); g.fillStyle = '#5a4634'; g.fill(); outline(g, 10);
     stick(g, [[160, 560], [260, 560]], 6, '#2b2420');
+    }
     // дальняя рука
     const sw = pose === 'stand' ? 0 : Math.sin(ph) * .6;
     limb(g, [[310, 520], [310 - Math.sin(sw) * 110, 700], [300 - Math.sin(sw) * 170, 860]], 26, COAT_D);
@@ -90,8 +102,9 @@ export function drawLeva(g, p = {}) {
       goggles(g, x, y, r, true);
     }, p);
     // ближняя рука
-    limb(g, [[300, 520], [300 + Math.sin(sw) * 110, 700], [310 + Math.sin(sw) * 170, 860]], 26, COAT);
-    blob(g, 310 + Math.sin(sw) * 170, 870, 26, 24, '#3a2c22', 7);
+    if (p.carry) { limb(g, [[300, 520], [250, 700], [200, 760]], 26, COAT); blob(g, 200, 765, 26, 24, '#3a2c22', 7); blob(g, 360, 560, 30, 26, MITT, 7); }
+    else { limb(g, [[300, 520], [300 + Math.sin(sw) * 110, 700], [310 + Math.sin(sw) * 170, 860]], 26, COAT);
+    blob(g, 310 + Math.sin(sw) * 170, 870, 26, 24, '#3a2c22', 7); }
     g.restore();
   } else if (pose === 'kneel') {
     // на одном колене, лицом к зрителю (или спиной), рука тянется к брату (вправо)
@@ -125,7 +138,9 @@ function drawLevaTorso(g, view, p, kneel) {
     g.beginPath(); g.moveTo(330, 490); g.quadraticCurveTo(380, 600, 360, 700); g.lineTo(320, 690); g.quadraticCurveTo(330, 600, 300, 500); g.fillStyle = SCARF; g.fill(); outline(g, 8);
   } else {
     blob(g, hx, hy, 160, 175, SKIN, 12);
-    levaHairFront(g, hx, hy, 165); goggles(g, hx, hy, 165, false);
+    levaHairFront(g, hx, hy, 165); if (!p.kid) goggles(g, hx, hy, 165, false);
+    if (p.frost) { g.fillStyle = 'rgba(240,248,255,.9)'; for (let i = 0; i < 26; i++) { g.beginPath(); g.arc(hx - 150 + i * 12, hy - 150 + Math.abs(Math.sin(i * 1.7)) * 40, 5 + (i % 4) * 2, 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(230,90,80,.35)'; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(hx + sx * 100, hy + 80, 34, 22, 0, 0, 7); g.fill(); } }
     const e = p.eyes || 'dot';
     for (const ex of [hx - 62, hx + 62]) {
       if (e === 'wide') { blob(g, ex, hy + 20, 32, 32, '#fff', 7); g.beginPath(); g.arc(ex, hy + 22, 9, 0, 7); g.fillStyle = INK; g.fill(); }
@@ -133,9 +148,10 @@ function drawLevaTorso(g, view, p, kneel) {
       else { g.beginPath(); g.arc(ex, hy + 24, 14, 0, 7); g.fillStyle = INK; g.fill(); }
     }
     const by = e === 'wide' ? hy - 34 : hy - 22;
-    stick(g, [[hx - 98, by + 16], [hx - 36, by]], 9); stick(g, [[hx + 98, by + 16], [hx + 36, by]], 9);
+    const bc = p.frost ? '#e8f2ff' : INK; stick(g, [[hx - 98, by + 16], [hx - 36, by]], p.frost ? 14 : 9, bc); stick(g, [[hx + 98, by + 16], [hx + 36, by]], p.frost ? 14 : 9, bc);
     const m = p.mouth || 'line';
-    if (m === 'o') blob(g, hx, hy + 120, 16, 22, INK, 4); else if (m === 'tight') stick(g, [[hx - 18, hy + 118], [hx + 18, hy + 118]], 9); else stick(g, [[hx - 26, hy + 120], [hx + 26, hy + 120]], 8);
+    if (m === 'smile') { g.beginPath(); g.moveTo(hx - 34, hy + 108); g.quadraticCurveTo(hx, hy + 138, hx + 34, hy + 108); outline(g, 8); }
+    else if (m === 'o') blob(g, hx, hy + 120, 16, 22, INK, 4); else if (m === 'tight') stick(g, [[hx - 18, hy + 118], [hx + 18, hy + 118]], 9); else stick(g, [[hx - 26, hy + 120], [hx + 26, hy + 120]], 8);
     blob(g, hx - 158, hy + 30, 18, 30, SKIN, 7); blob(g, hx + 158, hy + 30, 18, 30, SKIN, 7);
   }
 }
@@ -195,6 +211,7 @@ function drawMishaTorso(g, view, p, sit) {
     if (e === 'shut') { g.beginPath(); g.moveTo(ex - 22, hy + 40); g.quadraticCurveTo(ex, hy + 28, ex + 22, hy + 40); outline(g, 8); }
     else { blob(g, ex, hy + 36, 36, 38, '#fff', 7); g.beginPath(); g.arc(ex + 4, hy + 40, 13, 0, 7); g.fillStyle = INK; g.fill(); g.beginPath(); g.arc(ex + 9, hy + 33, 5, 0, 7); g.fillStyle = '#fff'; g.fill(); }
   }
+  if (p.frost) { g.fillStyle = 'rgba(240,248,255,.95)'; for (const ex of [hx - 60, hx + 60]) for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(ex - 21 + i * 7, hy + 36 + Math.abs(i - 3) * 1.5, 5, 0, 7); g.fill(); } for (let i = 0; i < 30; i++) { g.beginPath(); g.arc(hx - 165 + i * 11.4, hy - 60 + Math.sin(i * 1.7) * 8, 6 + (i % 3) * 2, 0, 7); g.fill(); } }
   if (p.eyes === 'tear') { g.beginPath(); g.moveTo(hx + 96, hy + 70); g.quadraticCurveTo(hx + 110, hy + 100, hx + 98, hy + 110); g.quadraticCurveTo(hx + 84, hy + 100, hx + 96, hy + 70); g.fillStyle = 'rgba(190,225,255,.95)'; g.fill(); outline(g, 4); }
   stick(g, [[hx - 92, hy - 26], [hx - 34, hy - 14]], 8); stick(g, [[hx + 92, hy - 26], [hx + 34, hy - 14]], 8);
   const m = p.mouth || 'line';
@@ -270,4 +287,71 @@ export function drawSled(g, p = {}) {
   }
   stick(g, [[1150, 330], [1200, 300]], 8, '#3a2c1a');
   applyRim(g, p.rim, 1200, 500);
+}
+
+// ---------------------------------------------------------------- МАМА (флешбэк, 8 лет назад)
+// p: pose stand|point|give, mouth line|o|smile, eyes dot|tear, rim
+export function drawMom(g, p = {}) {
+  const pose = p.pose || 'stand', CO = '#5f7a5a', HAIR = '#4a2e20';
+  if (pose === 'give') {   // присела на одно колено, протягивает компас вправо
+    limb(g, [[255, 1180], [235, 1335]], 28, '#3a3540'); blob(g, 230, 1345, 34, 16, '#3a3540', 8);
+    limb(g, [[345, 1180], [440, 1150], [450, 1330]], 28, '#3a3540'); blob(g, 465, 1340, 40, 18, '#2a2220', 8);
+    g.translate(0, 180);
+  } else {
+    limb(g, [[262, 1060], [256, 1335]], 26, '#3a3540'); limb(g, [[338, 1060], [344, 1335]], 26, '#3a3540');
+    blob(g, 246, 1345, 36, 16, '#2a2220', 8); blob(g, 354, 1345, 36, 16, '#2a2220', 8);
+  }
+  // пальто с животом
+  g.beginPath(); g.moveTo(205, 470); g.bezierCurveTo(260, 450, 340, 450, 395, 470); g.bezierCurveTo(470, 720, 470, 880, 430, 1070); g.lineTo(170, 1070); g.bezierCurveTo(150, 880, 150, 700, 205, 470); g.closePath();
+  g.fillStyle = CO; g.fill(); outline(g, 11);
+  g.beginPath(); g.ellipse(310, 820, 120, 150, 0, 0, 7); g.fillStyle = '#e8d6c0'; g.fill(); outline(g, 8);   // свитер на животе
+  stick(g, [[230, 480], [215, 1060]], 7, '#3e5240'); stick(g, [[370, 480], [400, 1060]], 7, '#3e5240');
+  if (pose === 'point') { limb(g, [[390, 500], [480, 620], [560, 700]], 24, CO); blob(g, 566, 706, 24, 22, '#f0d9c0', 7); limb(g, [[210, 500], [250, 700], [300, 800]], 24, CO); blob(g, 304, 806, 24, 22, '#f0d9c0', 7); }
+  else if (pose === 'give') { limb(g, [[390, 500], [470, 640], [560, 640]], 24, CO); blob(g, 566, 640, 24, 22, '#f0d9c0', 7);
+    g.beginPath(); g.arc(572, 610, 30, 0, 7); g.fillStyle = '#c9a24a'; g.fill(); outline(g, 7); g.beginPath(); g.arc(572, 610, 20, 0, 7); g.fillStyle = '#f4ecd6'; g.fill(); stick(g, [[572, 610], [560, 596]], 4, '#c03020');
+    limb(g, [[210, 500], [250, 700], [300, 800]], 24, CO); blob(g, 304, 806, 24, 22, '#f0d9c0', 7); }
+  else { limb(g, [[210, 500], [250, 700], [300, 800]], 24, CO); limb(g, [[390, 500], [380, 700], [330, 810]], 24, CO); blob(g, 304, 806, 24, 22, '#f0d9c0', 7); blob(g, 330, 814, 24, 22, '#f0d9c0', 7); }
+  blob(g, 300, 472, 110, 40, '#d2452c', 9);   // красный шарф — тот самый, что теперь носит Лёва
+  const hx = 300, hy = 290;
+  blob(g, hx, hy - 150, 70, 60, HAIR, 9);   // пучок
+  blob(g, hx, hy, 150, 168, '#f2dcc4', 12);
+  g.beginPath(); g.moveTo(hx - 152, hy + 20); g.bezierCurveTo(hx - 160, hy - 160, hx + 160, hy - 160, hx + 152, hy + 20); g.bezierCurveTo(hx + 110, hy - 70, hx - 30, hy - 110, hx - 152, hy + 20); g.fillStyle = HAIR; g.fill(); outline(g, 9);
+  goggles(g, hx, hy - 10, 150, false);    // мамины очки — потом их носит Лёва
+  for (const ex of [hx - 55, hx + 55]) { g.beginPath(); g.arc(ex, hy + 28, 13, 0, 7); g.fillStyle = INK; g.fill(); stick(g, [[ex - 20, hy + 8], [ex + 22, hy + 4]], 7); }
+  if (p.eyes === 'tear') { g.beginPath(); g.moveTo(hx + 80, hy + 60); g.quadraticCurveTo(hx + 94, hy + 90, hx + 82, hy + 100); g.quadraticCurveTo(hx + 68, hy + 90, hx + 80, hy + 60); g.fillStyle = 'rgba(190,225,255,.95)'; g.fill(); outline(g, 4); }
+  const m = p.mouth || 'smile';
+  if (m === 'o') blob(g, hx, hy + 112, 15, 20, INK, 4);
+  else if (m === 'smile') { g.beginPath(); g.moveTo(hx - 30, hy + 100); g.quadraticCurveTo(hx, hy + 124, hx + 30, hy + 100); outline(g, 8); }
+  else stick(g, [[hx - 24, hy + 110], [hx + 24, hy + 110]], 8);
+  g.fillStyle = 'rgba(220,100,90,.25)'; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(hx + sx * 95, hy + 78, 24, 15, 0, 0, 7); g.fill(); }
+  applyRim(g, p.rim);
+}
+
+// ---------------------------------------------------------------- КОМПАС (вставка 900×900): рука в варежке держит латунный компас
+// p: ang — угол стрелки от «С» (рад), frost — иней на стекле, glow — тёплый отсвет огня
+export function drawCompass(g, p = {}) {
+  const cx = 450, cy = 420;
+  g.beginPath(); g.ellipse(450, 860, 330, 260, 0, Math.PI, 0); g.fillStyle = p.kid ? '#f0d9c0' : '#c8342a'; g.fill(); outline(g, 12);   // ладонь / варежка
+  blob(g, cx, cy, 300, 300, '#b8873a', 14); blob(g, cx, cy, 262, 262, '#f3ead2', 10);
+  for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2, r1 = i % 9 === 0 ? 200 : 228; stick(g, [[cx + Math.sin(a) * r1, cy - Math.cos(a) * r1], [cx + Math.sin(a) * 248, cy - Math.cos(a) * 248]], i % 9 === 0 ? 8 : 4); }
+  g.fillStyle = INK; g.font = '700 70px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  [['С', 0], ['В', 1], ['Ю', 2], ['З', 3]].forEach(([l, k]) => { const a = k * Math.PI / 2; g.fillStyle = k === 0 ? '#b0281c' : INK; g.fillText(l, cx + Math.sin(a) * 160, cy - Math.cos(a) * 160); });
+  g.save(); g.translate(cx, cy); g.rotate(p.ang || 0);
+  g.beginPath(); g.moveTo(0, -210); g.lineTo(30, 0); g.lineTo(-30, 0); g.closePath(); g.fillStyle = '#c0281c'; g.fill(); outline(g, 6);
+  g.beginPath(); g.moveTo(0, 210); g.lineTo(30, 0); g.lineTo(-30, 0); g.closePath(); g.fillStyle = '#e8e2d0'; g.fill(); outline(g, 6);
+  g.restore(); blob(g, cx, cy, 22, 22, '#b8873a', 6);
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(cx - 90, cy - 120, 90, 40, -.6, 0, 7); g.fill();
+  if (p.frost) { const gr = g.createRadialGradient(cx, cy, 120, cx, cy, 270); gr.addColorStop(0, 'rgba(220,235,255,0)'); gr.addColorStop(1, 'rgba(225,238,255,.85)'); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, 262, 0, 7); g.fill(); }
+  if (p.glow) { g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(255,140,50,${.25 * p.glow})`; g.fillRect(0, 0, 900, 900); g.restore(); }
+}
+
+// ---------------------------------------------------------------- БОЧКА (развёртка 1024×512): ржавчина + надпись мелом
+export function drawBarrel(g, p = {}) {
+  g.fillStyle = '#5a3422'; g.fillRect(0, 0, 1024, 512);
+  for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${i % 2 ? '150,70,30' : '30,15,10'},${(i * 37 % 100) / 900})`; g.beginPath(); g.arc((i * 211) % 1024, (i * 97) % 512, 6 + (i % 7) * 5, 0, 7); g.fill(); }
+  for (const y of [70, 440]) { g.fillStyle = '#3a2016'; g.fillRect(0, y - 14, 1024, 28); }
+  const txt = ['ЛЁВА,', 'НЕ ОТКРЫВАЙ', 'ЛЮК'], k = p.reveal ?? 1;
+  const total = txt.join('').length; let shown = Math.floor(total * k);
+  g.font = '700 64px "Comic Sans MS", cursive'; g.fillStyle = 'rgba(240,240,232,.92)'; g.textAlign = 'center';
+  txt.forEach((line, i) => { const part = line.slice(0, Math.max(0, shown)); shown -= line.length; g.save(); g.translate(512, 190 + i * 82); g.rotate(-.03 + i * .02); g.fillText(part, 0, 0); g.restore(); });
 }
