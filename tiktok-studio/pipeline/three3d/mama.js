@@ -1,6 +1,6 @@
 // «Мама дома»: квартира-панелька (прихожая со шкафом + кухня) и кадры серии 3.
 // Оси: x — поперёк прихожей, z — вдоль (кухня z<1, входная дверь z=6), y — вверх, метры.
-import { drawHero, drawCreature, drawCoat, drawPhoneHands, drawKeyNote, drawNote, drawCreatureHand, drawSlitEye, drawSlitFingers } from './chars.js';
+import { drawHero, drawCreature, drawCoat, drawPhoneHands, drawKeyNote, drawNote, drawCreatureHand, drawSlitEye, drawSlitFingers, drawRealMom } from './chars.js';
 
 export function buildMama(THREE, TL) {
   const scene = new THREE.Scene();
@@ -71,7 +71,7 @@ export function buildMama(THREE, TL) {
   const frontWall = [box(1.25, 2.6, 0.12, wallMat, -1.08, 1.3, 1.0), box(1.25, 2.6, 0.12, wallMat, 1.08, 1.3, 1.0), box(0.9, 0.5, 0.12, wallMat, 0, 2.35, 1.0)];
   const frameMat = M({ color: 0xd8d2c0, roughness: 0.6 });
   frontWall.push(box(0.06, 2.12, 0.16, frameMat, -0.47, 1.06, 1.0), box(0.06, 2.12, 0.16, frameMat, 0.47, 1.06, 1.0), box(1.0, 0.06, 0.16, frameMat, 0, 2.12, 1.0));
-  plane(3.4, 2.6, M({ map: tiles, roughness: 0.35 }), 0, 1.3, -2.4);
+  const tileWall = plane(3.4, 2.6, M({ map: tiles, roughness: 0.35 }), 0, 1.3, -2.4);
   const kwall = M({ color: 0xb9b2a0, roughness: 0.95 });
   plane(3.4, 2.6, kwall, -1.7, 1.3, -0.7, 0, Math.PI / 2); plane(3.4, 2.6, kwall, 1.7, 1.3, -0.7, 0, -Math.PI / 2);
   ceilings.push(plane(3.4, 3.4, M({ color: 0x8a8a84 }), 0, 2.6, -0.7, Math.PI / 2));
@@ -363,6 +363,143 @@ export function buildMama(THREE, TL) {
     for (const k of Object.keys(S4)) { const f = S4[k]; S4[k] = (...a) => { mask.visible = false; return f(...a); }; }
     for (const k of Object.keys(SHOTS)) delete SHOTS[k];
     Object.assign(SHOTS, S4);
+  }
+  // ---------- серия 5 (выбор 1 «открыть шкаф»): пустая прихожая, два телефона, мама за стеклом балкона ----------
+  if (TL.number === 5) {
+    screenOn = () => 0;
+    const ep5 = new THREE.Group(); scene.add(ep5);
+    // стена с балконной дверью вместо сплошной плитки: проём x -0.8..0, высота 2.1
+    tileWall.visible = false;
+    const tl2 = M({ map: tiles, roughness: 0.35 });
+    box(0.9, 2.6, 0.04, tl2, -1.25, 1.3, -2.42, ep5); box(1.7, 2.6, 0.04, tl2, 0.85, 1.3, -2.42, ep5); box(0.8, 0.5, 0.04, tl2, -0.4, 2.35, -2.42, ep5);
+    const paint = M({ color: 0xe6e2d6, roughness: 0.5 });
+    box(0.06, 2.1, 0.08, paint, -0.77, 1.05, -2.42, ep5); box(0.06, 2.1, 0.08, paint, -0.03, 1.05, -2.42, ep5); box(0.8, 0.06, 0.08, paint, -0.4, 2.08, -2.42, ep5);
+    box(0.7, 0.9, 0.05, paint, -0.4, 0.45, -2.42, ep5); box(0.7, 0.05, 0.08, paint, -0.4, 0.92, -2.42, ep5);
+    // шпингалет — с нашей стороны, у правого края
+    const brass = M({ color: 0xc9a85a, metalness: 0.7, roughness: 0.3 });
+    box(0.03, 0.16, 0.025, brass, -0.08, 1.3, -2.375, ep5); const bolt = box(0.012, 0.012, 0.03, brass, -0.08, 1.3, -2.36, ep5);
+    box(0.04, 0.03, 0.02, brass, -0.08, 1.22, -2.37, ep5); box(0.035, 0.02, 0.02, brass, -0.06, 1.33, -2.365, ep5);
+    // стекло и надпись на запотевшем стекле
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 1.1), new THREE.MeshStandardMaterial({ color: 0x9fb8d0, transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0.2 }));
+    glass.position.set(-0.4, 1.5, -2.43); ep5.add(glass);
+    const fogTex = cv(512, 860); const fogM = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 1.1), new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, depthWrite: false, fog: false }));
+    fogM.position.set(-0.4, 1.5, -2.425); fogM.renderOrder = 5; ep5.add(fogM);
+    let fogKey = '';
+    function fogDraw(breath, write) {   // пятно дыхания + буквы, проведённые пальцем (видны изнутри зеркально — она пишет для нас)
+      const key = Math.round(breath * 20) + ':' + Math.round(write * 40); if (key === fogKey) return; fogKey = key;
+      const { g } = fogTex.userData; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 512, 860);
+      if (breath > 0) {
+        const r = 60 + 150 * breath, gr = g.createRadialGradient(256, 330, 0, 256, 330, r);
+        gr.addColorStop(0, `rgba(150,162,182,${.3 * Math.min(1, breath * 1.5)})`); gr.addColorStop(.75, `rgba(150,162,182,${.22 * Math.min(1, breath * 1.5)})`); gr.addColorStop(1, "rgba(150,162,182,0)");
+        g.fillStyle = gr; g.fillRect(0, 0, 512, 860);
+      }
+      if (write > 0) {
+        g.save(); g.globalCompositeOperation = 'destination-out'; g.font = 'bold 70px sans-serif'; g.textAlign = 'center';
+        const txt = ['ОТКРОЙ,', 'СЫНОК'], all = txt.join('').length; let shown = Math.floor(write * all);
+        txt.forEach((ln, i) => { const part = ln.slice(0, Math.max(0, Math.min(ln.length, shown))); shown -= ln.length; g.lineWidth = 6; g.strokeStyle = '#000'; g.fillStyle = '#000'; g.fillText(part.padEnd(ln.length, ' '), 256, 310 + i * 84); });
+        g.restore();
+        // капли под буквами
+        g.fillStyle = 'rgba(200,215,235,.5)'; for (let i = 0; i < Math.floor(write * 9); i++) g.fillRect(120 + i * 31, 330 + (i % 2) * 84, 4, 30 + (i * 13) % 50);
+      }
+      fogTex.needsUpdate = true;
+    }
+    // балкон и ночной двор
+    const out = M({ color: 0x3a3f4a, roughness: 0.9 });
+    box(1.6, 0.08, 1.2, out, -0.4, -0.04, -3.05, ep5);
+    for (let i = 0; i < 9; i++) box(0.02, 1.0, 0.02, M({ color: 0x1e2128, metalness: .4 }), -1.1 + i * 0.18, 0.5, -3.6, ep5);
+    box(1.6, 0.04, 0.04, M({ color: 0x1e2128, metalness: .4 }), -0.4, 1.0, -3.6, ep5);
+    const cityT = cv(1024, 512, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#05070f'); gr.addColorStop(1, '#142036'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      for (let b = 0; b < 9; b++) { const x = b * 120 - 20 + rnd() * 30, bh = 180 + rnd() * 200, bw = 90 + rnd() * 50; g.fillStyle = '#0b0f19'; g.fillRect(x, h - bh, bw, bh);
+        for (let y = h - bh + 14; y < h - 10; y += 22) for (let xx = x + 8; xx < x + bw - 10; xx += 18) if (rnd() < .12) { g.fillStyle = rnd() < .7 ? '#e8c27a' : '#9fb8e0'; g.fillRect(xx, y, 9, 11); } }
+      g.fillStyle = '#e9edf5'; for (let i = 0; i < 70; i++) g.fillRect(rnd() * w, rnd() * h * .45, 2, 2);
+    });
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(28, 14), new THREE.MeshBasicMaterial({ map: cityT, fog: false }));
+    back.position.set(-0.4, 3.5, -16); ep5.add(back);
+    const moonOut = new THREE.SpotLight(0x8fb0ff, 0, 6, 0.7, 0.8, 1.2); moonOut.position.set(0.6, 3.2, -3.4); moonOut.target.position.set(-0.4, 1.2, -2.7); ep5.add(moonOut, moonOut.target);
+    const realMom = cutout(600, 1400, 0.74, 1.72, drawRealMom); cuts.push(realMom);
+    // «отражение» в стекле: то, что стоит у меня за спиной
+    const ghost = cutout(600, 1400, 0.78, 1.82, drawCreature); cuts.push(ghost);
+    ghost.material.opacity = 0; ghost.material.depthWrite = false; ghost.castShadow = false;
+    // два телефона на полу в прихожей
+    const chatTex = who => cv(256, 512, (g, w, h) => {
+      g.fillStyle = '#0d1118'; g.fillRect(0, 0, w, h); g.fillStyle = '#1b2230'; g.fillRect(0, 0, w, 56);
+      g.fillStyle = '#e8ecf3'; g.font = 'bold 22px sans-serif'; g.fillText('Сынок', 64, 36); g.fillStyle = '#c7774a'; g.beginPath(); g.arc(34, 28, 16, 0, 7); g.fill();
+      const msgs = who === 'mom' ? ['Сынок, это я.', 'Я заперта', 'на балконе.', 'Не открывай шкаф,', 'пока я не постучу', 'пять раз.'] : ['Не дыши.', 'Она идёт на свет.', 'Она ушла.', 'Выходи.'];
+      let y = 90; msgs.forEach((m, i) => { g.fillStyle = '#2f6fd8'; g.beginPath(); g.roundRect(60, y, 180, 40, 12); g.fill(); g.fillStyle = '#fff'; g.font = '18px sans-serif'; g.fillText(m, 72, y + 26); y += 52; });
+    });
+    const phoneMesh = (tex, x, z, ry) => { const scr = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.1 });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.01, 0.15), [0, 0, scr, 0, 0, 0].map(k => k || new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: .4 })));
+      m.position.set(x, 0.006, z); m.rotation.y = ry; m.receiveShadow = true; ep5.add(m); return m; };
+    const momPhone = phoneMesh(chatTex('mom'), -0.08, 4.42, 0.35), workPhone = phoneMesh(chatTex('work'), 0.14, 4.62, -0.5);
+    const floorGlow = new THREE.PointLight(0xbcd8ff, 0, 1.6, 2); floorGlow.position.set(0.03, 0.25, 4.52); ep5.add(floorGlow);
+    const tGone = wordT(14, 'обернул');
+    const W5 = { breath0: wordT(10, 'подыш'), write0: wordT(10, 'пальц') };
+    function ep5State(t) {
+      momPhone.visible = t < tGone + 0.2; floorGlow.intensity = 0.6;
+      moonOut.intensity = 2.2; ghost.material.opacity = 0;
+      fogDraw(clamp((t - W5.breath0) / 1.5) * (t < LN(12).start ? 1 : clamp(1 - (t - LN(12).start) / 10, .3, 1)), clamp((t - W5.write0 - 0.4) / 3.2));
+    }
+    const S5 = {};
+    S5.open = (c, t, u) => {
+      const tp = wordT(1, 'толкн');
+      if (t < tp) return heroCloset(c, t, u, 'fist', { phone: .4, eyes: 'wide', mouth: 'tight', pale: 0.4 });
+      doorL.rotation.y = ease((t - tp) / 1.4) * 1.35;
+      hero.userData.draw({ view: 'front', pose: 'fist', eyes: 'wide', mouth: 'tight', pale: 0.4 }); put(hero, -0.97, 0, 2.92, c, Math.PI / 2);
+      cam(c, [0.5, 1.4, 4.3 - u * 0.05], [-0.8, 1.1, 2.9], 44);
+      return { focus: 1.9, aperture: 0.002, bloom: 0.5 };
+    };
+    S5.hall = (c, t, u) => {
+      cam(c, [-0.35, 1.45, 2.85], [lerp(0.6, 0.0, ease(u / 3.4)), 1.05, 5.6], 52);
+      return { focus: 2.2, aperture: 0.002, bloom: 0.5 };
+    };
+    S5.floor = (c, t, u, n) => {
+      doorL.rotation.y = 1.35;
+      if (n === 4) { cam(c, [0.03, 0.42 - u * 0.02, 4.12], [0.03, 0, 4.52], 40); return { focus: 0.45, aperture: 0.003, bloom: 0.7 }; }
+      const [sx, sy] = shake(t, n === 14 && t > tGone ? 0.004 : 0);
+      cam(c, [0.0 + sx, 1.45 + sy, 3.55], [0.02, 0, 4.5], 46);
+      return { focus: 1.4, aperture: 0.002, bloom: 0.6 };
+    };
+    S5.herohall = (c, t, u, n) => {
+      doorL.rotation.y = 1.35;
+      hero.userData.draw({ view: 'front', pose: 'fist', eyes: 'wide', mouth: n === 13 ? 'o' : 'tight', pale: n === 13 ? 1 : 0.6, phone: n === 13 ? 1 : 0.4 });
+      put(hero, 0, 0, 3.7, c);
+      phoneLight.position.set(0.05, 1.0, 3.5); phoneLight.intensity = n === 13 ? 0.6 : 0.3;
+      cam(c, [0.08, 1.4, 1.75 + u * 0.04], [0, 1.25, 3.7], 42);
+      return { focus: 1.15, aperture: 0.003, bloom: 0.45 };
+    };
+    S5.kitchen = (c, t, u, n) => {
+      doorL.rotation.y = 1.35;
+      realMom.userData.draw({ eyes: 'me', hands: 'glass', lips: 1 }); put(realMom, -0.4, 0, -2.72, c, 0);
+      const knock = n === 6 ? Math.max(0, Math.sin(t * 9)) : 0;
+      cam(c, [0.12 + knock * 0.002, 1.5, 3.4 - (t - LN(6).start) * 0.3], [-0.35, 1.3, -2.4], 38);
+      return { focus: 4.5, aperture: 0.0015, bloom: 0.55 };
+    };
+    S5.balcony = (c, t, u, n) => {
+      const late = n === 15, tSp = late ? wordT(15, 'спину') : 1e9;
+      realMom.userData.draw({ eyes: late && t > wordT(15, 'смотрел') ? 'past' : 'me', hands: 'glass', lips: 1, mouth: late && t > tSp ? 'o' : 'line' });
+      put(realMom, -0.4, 0, -2.72, c, 0);
+      if (late) { const k = clamp((t - tSp + 0.2) / 1.2); ghost.userData.draw({ view: 'front', tilt: 0.45 }); put(ghost, -0.05, 0.05, -2.45, c, 0); ghost.material.opacity = 0.32 * ease(k); }
+      const [sx, sy] = shake(t, late && t > tSp ? 0.006 * Math.exp(-(t - tSp) * 2) + 0.0015 : 0.0008);
+      cam(c, [-0.32 + sx, 1.4 + sy, -1.05 + u * 0.03], [-0.38, 1.3, -2.7], 44);
+      return { focus: 1.15, aperture: 0.003, bloom: 0.5 };
+    };
+    S5.latch = (c, t, u) => {
+      realMom.userData.draw({ eyes: 'me', hands: 'glass', lips: 1 }); put(realMom, -0.4, 0, -2.72, c, 0);
+      keyLight.position.set(0.3, 1.6, -1.6); keyLight.target.position.set(-0.08, 1.3, -2.37); keyLight.intensity = 3;
+      cam(c, [0.16, 1.4, -1.72 - u * 0.01], [-0.16, 1.3, -2.38], 38);
+      return { focus: 0.4, aperture: 0.004, bloom: 0.5 };
+    };
+    S5.glass = (c, t, u, n) => {
+      const writing = t > W5.write0;
+      realMom.userData.draw({ eyes: 'me', hands: writing ? 'write' : 'glass', lips: 1, mouth: t > W5.breath0 && t < W5.breath0 + 1.4 ? 'o' : 'line' });
+      put(realMom, -0.4, 0, -2.66, c, 0);
+      cam(c, [-0.4, 1.45, -1.15 - (n === 11 ? 0.1 : 0)], [-0.4, 1.42, -2.5], 44);
+      return { focus: 0.95, aperture: 0.002, bloom: 0.45 };
+    };
+    for (const k of Object.keys(S5)) { const f = S5[k]; S5[k] = (c, t, ...a) => { ep5State(t); return f(c, t, ...a); }; }
+    for (const k of Object.keys(SHOTS)) delete SHOTS[k];
+    Object.assign(SHOTS, S5);
   }
   return {
     scene, list: Object.keys(SHOTS), has: n => n in SHOTS,

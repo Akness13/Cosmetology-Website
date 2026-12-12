@@ -257,3 +257,47 @@ export function drawSlitFingers(g, p = {}) { // длинные чёрные па
     for (const f of [0.35, 0.65]) { g.beginPath(); g.arc(ex * f, y - 26 + (ey - y) * f * f, 4, 0, 7); g.fillStyle = 'rgba(150,175,220,.5)'; g.fill(); }
   }
 }
+
+// ---------------------------------------------------------------- НАСТОЯЩАЯ МАМА (серия 5): за стеклом балкона
+// p: eyes me|past|shut, lips blue 0..1, hands glass|write|down, mouth line|o
+export function drawRealMom(g, p = {}) {
+  const HAIR = '#2a1d17', ROBE = '#6a8fa8', ROBE2 = '#557a93';
+  // ноги
+  stick(g, [[262, 1040], [258, 1355]], 16); stick(g, [[338, 1040], [342, 1355]], 16);
+  g.fillStyle = '#c9a0a8'; g.beginPath(); g.ellipse(250, 1362, 34, 16, 0, 0, 7); g.ellipse(352, 1362, 34, 16, 0, 0, 7); g.fill(); outline(g, 7);
+  // халат
+  const robe = new Path2D(); robe.moveTo(205, 470); robe.bezierCurveTo(190, 650, 175, 860, 168, 1060); robe.lineTo(432, 1060); robe.bezierCurveTo(425, 860, 410, 650, 395, 470); robe.closePath();
+  g.fillStyle = ROBE; g.fill(robe);
+  g.save(); g.clip(robe); g.fillStyle = ROBE2; for (let y = 470; y < 1080; y += 46) g.fillRect(150, y, 300, 18); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(320, 440, 160, 700); g.restore();
+  outlineP(g, robe, 11);
+  g.beginPath(); g.moveTo(255, 470); g.lineTo(300, 640); g.lineTo(345, 470); outline(g, 8);     // запах халата
+  stick(g, [[200, 720], [400, 735]], 12);                                                        // пояс
+  // руки
+  const hands = p.hands || 'glass';
+  if (hands === 'glass') { stick(g, [[215, 490], [150, 400], [168, 250]]); stick(g, [[385, 490], [450, 400], [432, 250]]); hand(g, 168, 236, 34); hand(g, 432, 236, 34); }
+  else if (hands === 'write') { stick(g, [[215, 490], [175, 700], [170, 900]]); stick(g, [[385, 490], [440, 380], [400, 300]]); hand(g, 396, 290, 26); stick(g, [[396, 285], [384, 250]], 10); }
+  else { stick(g, [[215, 490], [175, 700], [170, 900]]); stick(g, [[385, 490], [425, 700], [430, 900]]); hand(g, 170, 905, 24); hand(g, 430, 905, 24); }
+  // голова
+  g.save(); g.translate(300, 290);
+  g.beginPath(); g.arc(0, -158, 62, 0, 7); g.fillStyle = HAIR; g.fill(); outline(g, 12);
+  g.beginPath(); g.ellipse(0, 0, 155, 170, 0, 0, 7); g.fillStyle = '#e9e6ee'; g.fill();
+  g.save(); g.clip(); g.fillStyle = 'rgba(120,150,200,.18)'; g.fillRect(-160, -170, 320, 340);
+  g.fillStyle = HAIR; g.beginPath(); g.moveTo(-170, -30); g.bezierCurveTo(-150, -190, 150, -190, 170, -30); g.bezierCurveTo(100, -100, 30, -112, 0, -92); g.bezierCurveTo(-30, -112, -100, -100, -170, -30); g.fill(); g.restore();
+  g.beginPath(); g.ellipse(0, 0, 155, 170, 0, 0, 7); outline(g, 12);
+  // иней в волосах
+  g.fillStyle = 'rgba(235,245,255,.9)'; for (let i = 0; i < 16; i++) { g.beginPath(); g.arc(-130 + i * 17, -95 - Math.abs(Math.sin(i)) * 25, 5, 0, 7); g.fill(); }
+  const e = p.eyes || 'me', lx = e === 'past' ? 22 : 0, ly = e === 'past' ? -14 : 0;
+  for (const ex of [-58, 58]) {
+    if (e === 'shut') { g.beginPath(); g.moveTo(ex - 26, 8); g.quadraticCurveTo(ex, 22, ex + 26, 8); outline(g, 8); continue; }
+    g.beginPath(); g.ellipse(ex, 4, 34, 30, 0, 0, 7); g.fillStyle = '#fff'; g.fill(); outline(g, 7);
+    g.beginPath(); g.arc(ex + lx, 6 + ly, 15, 0, 7); g.fillStyle = INK; g.fill();
+    g.beginPath(); g.arc(ex + lx + 5, ly, 5, 0, 7); g.fillStyle = '#fff'; g.fill();
+    stick(g, [[ex - 30, -40], [ex + 26, e === 'past' ? -48 : -36]], 8);                          // брови вверх
+  }
+  // синие губы
+  const lb = p.lips ?? 1, lc = `rgb(${Math.round(190 - 110 * lb)},${Math.round(90 + 20 * lb)},${Math.round(110 + 110 * lb)})`;
+  g.beginPath(); if (p.mouth === 'o') g.ellipse(0, 92, 24, 30, 0, 0, 7); else { g.moveTo(-42, 92); g.quadraticCurveTo(0, 82, 42, 92); g.quadraticCurveTo(0, 108, -42, 92); }
+  g.fillStyle = lc; g.fill(); outline(g, 7);
+  g.fillStyle = 'rgba(230,120,130,.25)'; g.beginPath(); g.arc(-100, 60, 26, 0, 7); g.arc(100, 60, 26, 0, 7); g.fill();
+  g.restore();
+}

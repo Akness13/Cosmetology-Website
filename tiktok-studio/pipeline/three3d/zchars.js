@@ -355,3 +355,40 @@ export function drawBarrel(g, p = {}) {
   g.font = '700 64px "Comic Sans MS", cursive'; g.fillStyle = 'rgba(240,240,232,.92)'; g.textAlign = 'center';
   txt.forEach((line, i) => { const part = line.slice(0, Math.max(0, shown)); shown -= line.length; g.save(); g.translate(512, 190 + i * 82); g.rotate(-.03 + i * .02); g.fillText(part, 0, 0); g.restore(); });
 }
+
+// ---------------------------------------------------------------- НЕЗНАКОМЕЦ (серия 3): белый маскхалат, маска с тёмным стеклом, фонарь
+// p: lamp 0..1, arm lamp|point|down, snow 0..1 (снег на плечах), tilt
+export function drawStranger(g, p = {}) {
+  const W = '#e6ebf0', W2 = '#c3ccd6', lamp = p.lamp ?? 1;
+  limb(g, [[255, 1000], [245, 1350]], 46, W2); limb(g, [[345, 1000], [355, 1350]], 46, W2);
+  blob(g, 240, 1360, 42, 20, '#9aa5b2', 8); blob(g, 360, 1360, 42, 20, '#9aa5b2', 8);
+  const body = new Path2D(); body.moveTo(190, 470); body.bezierCurveTo(170, 650, 160, 860, 175, 1040); body.lineTo(425, 1040); body.bezierCurveTo(440, 860, 430, 650, 410, 470); body.closePath();
+  g.fillStyle = W; g.fill(body); g.save(); g.clip(body); g.fillStyle = 'rgba(120,140,170,.22)'; g.fillRect(320, 440, 160, 700); g.restore();
+  g.lineWidth = 11; g.strokeStyle = INK; g.stroke(body);
+  stick(g, [[300, 500], [300, 1000]], 6); stick(g, [[180, 760], [420, 760]], 12, '#8a6a4a');    // молния, ремень
+  const arm = p.arm || 'lamp';
+  limb(g, [[205, 500], [165, 720], [160, 900]], 34, W);
+  if (arm === 'lamp') limb(g, [[395, 500], [460, 640], [470, 760]], 34, W);
+  else if (arm === 'point') limb(g, [[395, 500], [480, 560], [560, 520]], 34, W);
+  else limb(g, [[395, 500], [435, 720], [440, 900]], 34, W);
+  blob(g, 160, 910, 26, 26, '#4a4f58', 7);
+  if (arm === 'lamp') {   // фонарь «летучая мышь»
+    const lx = 470, ly = 840;
+    if (lamp > 0) { g.save(); g.filter = 'blur(26px)'; g.fillStyle = `rgba(255,200,110,${.5 * lamp})`; g.beginPath(); g.arc(lx, ly, 70, 0, 7); g.fill(); g.restore(); }
+    stick(g, [[lx - 30, ly - 70], [lx, ly - 95], [lx + 30, ly - 70]], 7);
+    g.beginPath(); g.roundRect(lx - 34, ly - 60, 68, 110, 14); g.fillStyle = lamp > 0 ? '#ffd98a' : '#555'; g.fill(); outline(g, 8);
+    stick(g, [[lx - 34, ly - 5], [lx + 34, ly - 5]], 6); blob(g, lx, ly - 70, 26, 26, '#4a4f58', 7);
+  } else if (arm === 'point') blob(g, 566, 518, 26, 26, '#4a4f58', 7);
+  else blob(g, 440, 910, 26, 26, '#4a4f58', 7);
+  // капюшон + маска
+  g.save(); g.translate(300, 290); g.rotate(p.tilt || 0);
+  blob(g, 0, 0, 175, 185, W, 12);
+  blob(g, 0, 20, 125, 120, '#3a4048', 10);
+  const gl = g.createLinearGradient(-110, -80, 110, 120); gl.addColorStop(0, '#2b3a4c'); gl.addColorStop(.45, '#0d1118'); gl.addColorStop(1, '#1d2836');
+  g.beginPath(); g.ellipse(0, 6, 100, 78, 0, 0, 7); g.fillStyle = gl; g.fill(); outline(g, 8);
+  g.beginPath(); g.ellipse(-40, -24, 34, 14, -.4, 0, 7); g.fillStyle = 'rgba(255,220,160,.45)'; g.fill();     // блик фонаря на стекле
+  blob(g, 0, 118, 40, 30, '#2c3036', 7); for (const dx of [-14, 0, 14]) { g.beginPath(); g.arc(dx, 118, 5, 0, 7); g.fillStyle = '#6a7078'; g.fill(); }
+  if (p.snow) { g.fillStyle = 'rgba(250,252,255,.95)'; for (let i = 0; i < 22; i++) { g.beginPath(); g.arc(-160 + i * 15, -160 + Math.abs(Math.sin(i * 1.3)) * 50, 9 + (i % 3) * 3, 0, 7); g.fill(); } }
+  g.restore();
+  if (p.snow) { g.fillStyle = 'rgba(250,252,255,.95)'; for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(190 + i * 16, 470 + Math.sin(i) * 8, 12, 0, 7); g.fill(); } }
+}

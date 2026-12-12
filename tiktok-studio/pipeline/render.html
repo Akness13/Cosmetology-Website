@@ -1016,7 +1016,7 @@ SH.choice = (u, d, t) => {
   ch.options.forEach((o, i) => {
     const L = idx.map(j => TL.lines[j]).find(L => L.card === i); if (!L) return;
     const k = easeOut(clamp((t - L.start + .1) / .45)); if (k <= 0) return;
-    const pulse = ctaOn * (1 + .03 * Math.sin(t * 5 + i * Math.PI));
+    const pulse = 1 + ctaOn * .03 * Math.sin(t * 5 + i * Math.PI);
     const x = 90, y = 700 + i * 250 + (1 - k) * 60, w = 800, h = 200;
     ctx.save(); ctx.globalAlpha = k; ctx.translate(x + w / 2, y + h / 2); const sc = pulse || 1; ctx.scale(sc, sc); ctx.translate(-w / 2, -h / 2);
     ctx.fillStyle = 'rgba(22,17,14,.9)'; ctx.beginPath(); ctx.roundRect(0, 0, w, h, 26); ctx.fill();
