@@ -364,9 +364,9 @@ vst = stereo(v)
 vst = reverb(vst, 1.4, 0.08, 4000)
 
 # дакинг музыки и эмбиента под голос
-venv = np.sqrt(np.convolve(v ** 2, np.ones(T(0.05)) / T(0.05), "same"))
+venv = np.sqrt(np.maximum(fftconvolve(v ** 2, np.ones(T(0.05)) / T(0.05), "same"), 0))
 duck = np.clip(venv / 0.05, 0, 1)
-duck = np.convolve(duck, np.ones(T(0.25)) / T(0.25), "same")
+duck = fftconvolve(duck, np.ones(T(0.25)) / T(0.25), "same")
 gain = (1 - 0.6 * duck)[:, None]
 mix = vst * 1.0 + music * gain * 1.35 + amb * gain * 1.2 + sfx * (1 - 0.3 * duck)[:, None] * 0.9
 mix = mix[:T(DUR)]
