@@ -1387,6 +1387,27 @@ SH.voted = (u, d, t) => {
   ctx.globalAlpha = 1;
   return Math.max(0, 1 - Math.abs(u - .55) / .15) * .4;
 };
+function factOverlay(t) {
+  for (let i = 0; i < TL.lines.length; i++) {
+    const L = TL.lines[i]; if (!L.fact) continue;
+    const nxt = TL.lines[i + 1], end = nxt ? nxt.start : L.end + .5, t0 = L.start + .3;
+    if (t < t0 || t > end) continue;
+    const k = easeOut(clamp((t - t0) / .35)), out = 1 - sstep(end - .3, end, t);
+    ctx.save(); ctx.globalAlpha = clamp(k) * out; ctx.translate(W / 2, 330 + (1 - k) * -40);
+    ctx.font = '600 50px Osw'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const words = L.fact.text.split(' '), rows = [[]]; let rw = 0; const sp = ctx.measureText(' ').width;
+    words.forEach(w => { const ww = ctx.measureText(w).width; if (rw + ww > 800 && rows[rows.length - 1].length) { rows.push([]); rw = 0; } rows[rows.length - 1].push(w); rw += ww + sp; });
+    const bh = 110 + rows.length * 62 + (L.fact.src ? 46 : 0);
+    ctx.fillStyle = 'rgba(14,22,12,.78)'; ctx.beginPath(); ctx.roundRect(-460, 0, 920, bh, 34); ctx.fill();
+    ctx.strokeStyle = '#f2b84b'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.fillStyle = '#f2b84b'; ctx.beginPath(); ctx.roundRect(-120, -32, 240, 64, 32); ctx.fill();
+    ctx.fillStyle = '#1a1206'; ctx.font = '600 40px Osw'; ctx.letterSpacing = '6px'; ctx.fillText('ФАКТ', 3, 2); ctx.letterSpacing = '0px';
+    ctx.font = '600 50px Osw'; ctx.fillStyle = '#fff';
+    rows.forEach((r, ri) => ctx.fillText(r.join(' '), 0, 88 + ri * 62));
+    if (L.fact.src) { ctx.font = '600 30px Osw'; ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText(L.fact.src, 0, 88 + rows.length * 62 + 10); }
+    ctx.restore();
+  }
+}
 function timerOverlay(t) {
   const keys = [];
   TL.lines.forEach((L, i) => { if (L.timer !== undefined) keys.push([L.start, L.timer]); (L.timerKeys || []).forEach(([w, v]) => keys.push([wordIn(i, w), v])); });
@@ -2469,9 +2490,10 @@ function phoneUI(t, msgs, newIdx, typing) {
   ctx.fillStyle = '#0b0b0e'; ctx.beginPath(); ctx.roundRect(150, 260, 780, 1400, 70); ctx.fill();
   ctx.fillStyle = '#16161c'; ctx.beginPath(); ctx.roundRect(170, 280, 740, 1360, 56); ctx.fill();
   ctx.fillStyle = '#1f1f27'; ctx.fillRect(170, 330, 740, 140);
-  ctx.fillStyle = PHONE_FROM === 'Мама' ? '#c98b6b' : '#5a6070'; ctx.beginPath(); ctx.arc(250, 400, 40, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '600 40px Osw'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(PHONE_FROM === 'Мама' ? 'М' : '?', 250, 402);
-  ctx.textAlign = 'left'; ctx.font = '600 46px Osw'; ctx.fillText(PHONE_FROM, 310, 385); ctx.font = '600 28px Osw'; ctx.fillStyle = typing ? '#6fc3ff' : 'rgba(255,255,255,.5)'; ctx.fillText(typing ? 'печатает…' : 'была в сети недавно', 310, 430);
-  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '600 30px Osw'; ctx.textAlign = 'center'; ctx.fillText('23:01', 540, 310);
+  ctx.fillStyle = PHONE_FROM === 'Мама' ? '#c98b6b' : PHONE_FROM === 'Папа' ? '#6b8f5a' : '#5a6070'; ctx.beginPath(); ctx.arc(250, 400, 40, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '600 40px Osw'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(PHONE_FROM === 'Мама' ? 'М' : PHONE_FROM === 'Папа' ? 'П' : '?', 250, 402);
+  ctx.textAlign = 'left'; ctx.font = '600 46px Osw'; ctx.fillText(PHONE_FROM, 310, 385); ctx.font = '600 28px Osw'; ctx.fillStyle = typing ? '#6fc3ff' : 'rgba(255,255,255,.5)'; ctx.fillText(typing ? 'печатает…' : ((TL.phone || {}).status || 'была в сети недавно'), 310, 430);
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '600 30px Osw'; ctx.textAlign = 'center'; ctx.fillText((TL.phone || {}).clock || '23:01', 540, 310);
+  if (TL.phone && TL.phone.battery !== undefined) { const lowB = TL.phone.battery < 15, blink = lowB && Math.sin(t * 6) > 0; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.strokeRect(800, 292, 56, 26); ctx.fillStyle = blink ? '#ff3b30' : (lowB ? '#ff6a5a' : '#8f8'); ctx.fillRect(803, 295, Math.max(4, 50 * TL.phone.battery / 100), 20); ctx.fillStyle = lowB ? '#ff6a5a' : 'rgba(255,255,255,.7)'; ctx.font = '600 28px Osw'; ctx.textAlign = 'right'; ctx.fillText(TL.phone.battery + '%', 790, 310); ctx.textAlign = 'center'; }
   let y = 1290; ctx.font = '600 56px Osw'; ctx.textAlign = 'left';
   const bubbles = [];
   msgs.forEach((m, i) => { const words = m.split(' '); const rows = [[]]; let rw = 0; words.forEach(w => { const ww = ctx.measureText(w + ' ').width; if (rw + ww > 600 && rows[rows.length - 1].length) { rows.push([]); rw = 0; } rows[rows.length - 1].push(w); rw += ww; }); bubbles.push(rows.map(r => r.join(' '))); });
@@ -2481,7 +2503,7 @@ function phoneUI(t, msgs, newIdx, typing) {
     const a = i === newIdx ? 1 : .75;
     ctx.globalAlpha = a; ctx.fillStyle = '#2b2b36'; ctx.beginPath(); ctx.roundRect(210, y - h, bw, h, 32); ctx.fill();
     ctx.fillStyle = '#fff'; rows.forEach((r, k) => ctx.fillText(r, 240, y - h + 62 + k * 70));
-    ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.font = '600 24px Osw'; ctx.fillText('23:' + String(1 + i * 4).padStart(2, '0'), 210 + bw - 80, y - 12); ctx.font = '600 56px Osw';
+    ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.font = '600 24px Osw'; ctx.fillText(((TL.phone || {}).clock || '23:01').slice(0, 3) + String(1 + i * 4 + (TL.phone ? 11 : 0)).padStart(2, '0'), 210 + bw - 80, y - 12); ctx.font = '600 56px Osw';
     ctx.globalAlpha = 1; y -= h + 30;
   }
 }
@@ -2490,7 +2512,7 @@ SH.sms = (u, d, t) => {
   ctx.fillStyle = '#05060a'; ctx.fillRect(-200, -200, W + 400, H + 400);
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(540, 960, 1100, 'rgba(120,160,255,A)', .22); ctx.restore();
   const me = TL.lines[lineAt(t)].sms ? TL.lines[lineAt(t)] : TL.lines[CUR.li];
-  PHONE_FROM = me.from === 'unknown' ? '+7 913 ··· 42 17' : 'Мама';
+  PHONE_FROM = me.from === 'unknown' ? '+7 913 ··· 42 17' : me.from === 'папа' ? 'Папа' : 'Мама';
   const all = TL.lines.filter(L => L.sms && (L.from || '') === (me.from || '')), idx = all.findIndex(L => L === me);
   const lu = t - me.start, typing = lu < .7, msgs = all.slice(0, idx + (typing ? 0 : 1)).map(L => L.sms);
   if (me.buzz && lu < .35) ctx.translate(Math.sin(lu * 120) * 6, 0);
@@ -2704,7 +2726,7 @@ function captions(t) {
     const until = Math.min(nxt ? nxt.start - .05 : L.end + .25, L.end + .6);
     if (t >= L.start - .05 && t < until) cur = L;
   }
-  if (!cur || cur.bigword || cur.rule || cur.shot === 'choice' || cur.shot === 'voted') return;
+  if (!cur || cur.bigword || cur.rule || cur.nocap || cur.shot === 'choice' || cur.shot === 'voted') return;
   const shown = cur.words.filter(w => t >= w.t - .04);
   if (!shown.length) return;
   ctx.save(); ctx.font = '600 70px Osw'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -2782,12 +2804,18 @@ function render(t) {
     bigNumber(t);
     captions(t);
     timerOverlay(t);
+    factOverlay(t);
     if (TL.voted && !TL.lines.some(L => L.shot === 'voted') && t < 3.6) {
       const v = TL.voted, txt = `ВЫ ВЫБРАЛИ: ${v.n} — ${v.title}`, a = sstep(.15, .45, t) * (1 - sstep(3.1, 3.6, t));
       ctx.save(); ctx.globalAlpha = a; ctx.font = '600 40px Osw'; const tw = ctx.measureText(txt).width + 70;
       ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.beginPath(); ctx.roundRect(W / 2 - tw / 2, 330, tw, 74, 37); ctx.fill();
       ctx.strokeStyle = v.color || '#f0d9a8'; ctx.lineWidth = 3; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, W / 2, 368); ctx.restore();
+    }
+    if (TL.title_card && t < 3.6) {
+      const a = sstep(.3, .7, t) * (1 - sstep(3.1, 3.6, t));
+      ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 92px Osw'; ctx.lineJoin = 'round';
+      String(TL.title_card).split('|').forEach((r, i) => { ctx.lineWidth = 14; ctx.strokeStyle = 'rgba(20,14,6,.85)'; ctx.strokeText(r, W / 2, 390 + i * 104); ctx.shadowColor = 'rgba(255,170,60,.6)'; ctx.shadowBlur = 30; ctx.fillStyle = '#ffd36a'; ctx.fillText(r, W / 2, 390 + i * 104); ctx.shadowBlur = 0; }); ctx.restore();
     }
     if (TL.tag && t < 3.4) {
       ctx.save(); ctx.globalAlpha = 1 - sstep(2.9, 3.4, t); ctx.font = '600 38px Osw'; ctx.letterSpacing = '6px';
