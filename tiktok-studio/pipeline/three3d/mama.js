@@ -365,25 +365,28 @@ export function buildMama(THREE, TL) {
     Object.assign(SHOTS, S4);
   }
   // ---------- серия 5 (выбор 1 «открыть шкаф»): пустая прихожая, два телефона, мама за стеклом балкона ----------
-  if (TL.number === 5) {
+  if (TL.number === 5 || TL.number === 6) {
     screenOn = () => 0;
     const ep5 = new THREE.Group(); scene.add(ep5);
+    const bdoor = new THREE.Group(); bdoor.position.set(-0.74, 0, -2.42); ep5.add(bdoor);   // створка балконной двери, петли слева
+    const dx_ = x => x + 0.74, dz_ = z => z + 2.42;
     // стена с балконной дверью вместо сплошной плитки: проём x -0.8..0, высота 2.1
     tileWall.visible = false;
     const tl2 = M({ map: tiles, roughness: 0.35 });
     box(0.9, 2.6, 0.04, tl2, -1.25, 1.3, -2.42, ep5); box(1.7, 2.6, 0.04, tl2, 0.85, 1.3, -2.42, ep5); box(0.8, 0.5, 0.04, tl2, -0.4, 2.35, -2.42, ep5);
     const paint = M({ color: 0xe6e2d6, roughness: 0.5 });
     box(0.06, 2.1, 0.08, paint, -0.77, 1.05, -2.42, ep5); box(0.06, 2.1, 0.08, paint, -0.03, 1.05, -2.42, ep5); box(0.8, 0.06, 0.08, paint, -0.4, 2.08, -2.42, ep5);
-    box(0.7, 0.9, 0.05, paint, -0.4, 0.45, -2.42, ep5); box(0.7, 0.05, 0.08, paint, -0.4, 0.92, -2.42, ep5);
+    box(0.7, 0.9, 0.05, paint, dx_(-0.4), 0.45, 0, bdoor); box(0.7, 0.05, 0.08, paint, dx_(-0.4), 0.92, 0, bdoor);
+    box(0.04, 1.15, 0.05, paint, dx_(-0.75), 1.5, 0, bdoor); box(0.04, 1.15, 0.05, paint, dx_(-0.05), 1.5, 0, bdoor); box(0.7, 0.04, 0.05, paint, dx_(-0.4), 2.06, 0, bdoor);
     // шпингалет — с нашей стороны, у правого края
     const brass = M({ color: 0xc9a85a, metalness: 0.7, roughness: 0.3 });
-    box(0.03, 0.16, 0.025, brass, -0.08, 1.3, -2.375, ep5); const bolt = box(0.012, 0.012, 0.03, brass, -0.08, 1.3, -2.36, ep5);
-    box(0.04, 0.03, 0.02, brass, -0.08, 1.22, -2.37, ep5); box(0.035, 0.02, 0.02, brass, -0.06, 1.33, -2.365, ep5);
+    box(0.03, 0.16, 0.025, brass, dx_(-0.08), 1.3, dz_(-2.375), bdoor); const bolt = box(0.012, 0.012, 0.03, brass, dx_(-0.08), 1.3, dz_(-2.36), bdoor);
+    box(0.04, 0.03, 0.02, brass, dx_(-0.08), 1.22, dz_(-2.37), bdoor); const boltKnob = box(0.035, 0.02, 0.02, brass, dx_(-0.06), 1.33, dz_(-2.365), bdoor);
     // стекло и надпись на запотевшем стекле
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 1.1), new THREE.MeshStandardMaterial({ color: 0x9fb8d0, transparent: true, opacity: 0.12, roughness: 0.05, metalness: 0.2 }));
-    glass.position.set(-0.4, 1.5, -2.43); ep5.add(glass);
+    glass.position.set(dx_(-0.4), 1.5, dz_(-2.43)); bdoor.add(glass);
     const fogTex = cv(512, 860); const fogM = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 1.1), new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, depthWrite: false, fog: false }));
-    fogM.position.set(-0.4, 1.5, -2.425); fogM.renderOrder = 5; ep5.add(fogM);
+    fogM.position.set(dx_(-0.4), 1.5, dz_(-2.425)); fogM.renderOrder = 5; bdoor.add(fogM);
     let fogKey = '';
     function fogDraw(breath, write) {   // пятно дыхания + буквы, проведённые пальцем (видны изнутри зеркально — она пишет для нас)
       const key = Math.round(breath * 20) + ':' + Math.round(write * 40); if (key === fogKey) return; fogKey = key;
@@ -406,7 +409,7 @@ export function buildMama(THREE, TL) {
     // балкон и ночной двор
     const out = M({ color: 0x3a3f4a, roughness: 0.9 });
     box(1.6, 0.08, 1.2, out, -0.4, -0.04, -3.05, ep5);
-    for (let i = 0; i < 9; i++) box(0.02, 1.0, 0.02, M({ color: 0x1e2128, metalness: .4 }), -1.1 + i * 0.18, 0.5, -3.6, ep5);
+    const railBars = []; for (let i = 0; i < 9; i++) railBars.push(box(0.02, 1.0, 0.02, M({ color: 0x1e2128, metalness: .4 }), -1.1 + i * 0.18, 0.5, -3.6, ep5));
     box(1.6, 0.04, 0.04, M({ color: 0x1e2128, metalness: .4 }), -0.4, 1.0, -3.6, ep5);
     const cityT = cv(1024, 512, (g, w, h) => {
       const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#05070f'); gr.addColorStop(1, '#142036'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -500,6 +503,135 @@ export function buildMama(THREE, TL) {
     for (const k of Object.keys(S5)) { const f = S5[k]; S5[k] = (c, t, ...a) => { ep5State(t); return f(c, t, ...a); }; }
     for (const k of Object.keys(SHOTS)) delete SHOTS[k];
     Object.assign(SHOTS, S5);
+    // ---------- серия 6 (выбор 1 «открыть балкон»): мороз, балкон девятого этажа, оно за стеклом, балкон восьмого ----------
+    if (TL.number === 6) {
+      // фасад панельки снаружи (вокруг проёмов кухни и балкона ниже)
+      const facadeT = cv(1024, 1024, (g, w, h) => {
+        g.fillStyle = '#5b5f66'; g.fillRect(0, 0, w, h);
+        g.strokeStyle = 'rgba(20,22,28,.55)'; g.lineWidth = 6; for (let x = 0; x < w; x += 256) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += 170) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+        for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},.05)`; g.fillRect(rnd() * w, rnd() * h, 3 + rnd() * 8, 3 + rnd() * 8); }
+        g.fillStyle = 'rgba(30,20,15,.35)'; for (let x = 0; x < w; x += 256) g.fillRect(x + 90, 0, 10, h);
+      });
+      facadeT.wrapS = facadeT.wrapT = THREE.RepeatWrapping;
+      const facM = (rx, ry) => { const tt = facadeT.clone(); tt.needsUpdate = true; tt.repeat.set(rx, ry); return M({ map: tt, roughness: 0.95 }); };
+      const FZ = -2.47, fb = (x0, x1, y0, y1) => box(x1 - x0, y1 - y0, 0.04, facM((x1 - x0) / 2.5, (y1 - y0) / 2.5), (x0 + x1) / 2, (y0 + y1) / 2, FZ, ep5);
+      fb(-4, -0.8, -6, 4.5); fb(0, 4, -6, 4.5); fb(-0.8, 0, 2.1, 4.5); fb(-0.8, 0, -0.6, 0); fb(-0.8, 0, -6, -2.7);
+      // соседние окна: тёмные с редкими огнями
+      const winM = (lit) => new THREE.MeshStandardMaterial({ color: lit ? 0x1a1408 : 0x0a0d14, emissive: lit ? 0xe8b060 : 0x000000, emissiveIntensity: lit ? 0.7 : 0, roughness: 0.2 });
+      for (const [x, y, lit] of [[-2.2, 1.5, 0], [1.4, 1.5, 1], [-2.2, -1.2, 1], [1.4, -1.2, 0], [-2.2, 4.2, 0], [1.4, -3.9, 1], [-2.2, -3.9, 0]]) { box(1.0, 1.1, 0.02, winM(lit), x, y, FZ - 0.03, ep5); box(1.06, 0.05, 0.12, M({ color: 0x9a9890 }), x, y - 0.58, FZ - 0.07, ep5); }
+      // балкон восьмого этажа: плита, перила, своя дверь (откроется) и тёплая комната за ней
+      const LY = -2.7, rail = M({ color: 0x1e2128, metalness: .4 });
+      box(1.6, 0.08, 1.2, M({ color: 0x3a3f4a, roughness: 0.9 }), -0.4, LY - 0.04, -3.05, ep5);
+      for (let i = 0; i < 9; i++) box(0.02, 1.0, 0.02, rail, -1.1 + i * 0.18, LY + 0.5, -3.6, ep5);
+      box(1.6, 0.04, 0.04, rail, -0.4, LY + 1.0, -3.6, ep5);
+      box(0.04, 1.0, 1.2, rail, -1.18, LY + 0.5, -3.05, ep5); box(0.04, 1.0, 1.2, rail, 0.38, LY + 0.5, -3.05, ep5);
+      railBars.push(box(0.04, 1.0, 1.2, rail, -1.18, 0.5, -3.05, ep5), box(0.04, 1.0, 1.2, rail, 0.38, 0.5, -3.05, ep5));
+      const ldoor = new THREE.Group(); ldoor.position.set(-0.74, LY, -2.42); ep5.add(ldoor);
+      box(0.7, 0.9, 0.05, paint, 0.34, 0.45, 0, ldoor); box(0.04, 1.2, 0.05, paint, 0.0, 1.5, 0, ldoor); box(0.04, 1.2, 0.05, paint, 0.68, 1.5, 0, ldoor); box(0.7, 0.04, 0.05, paint, 0.34, 2.08, 0, ldoor);
+      const lglass = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 1.1), new THREE.MeshStandardMaterial({ color: 0x1a1a22, transparent: true, opacity: 0.55, roughness: 0.05 })); lglass.position.set(0.34, 1.5, -0.01); ldoor.add(lglass);
+      box(0.06, 2.1, 0.08, paint, -0.77, LY + 1.05, -2.42, ep5); box(0.06, 2.1, 0.08, paint, -0.03, LY + 1.05, -2.42, ep5);
+      box(1.0, 0.02, 1.4, M({ color: 0x3a2a1e }), -0.4, LY, -1.7, ep5); box(1.0, 2.2, 0.02, M({ color: 0x4a3c30 }), -0.4, LY + 1.1, -1.0, ep5);
+      const street = new THREE.SpotLight(0xffa860, 0, 40, 0.5, 0.7, 1.0); street.position.set(1.5, -12, -11); street.target.position.set(-0.4, -1.2, -2.6); ep5.add(street, street.target);
+      const kDim = new THREE.PointLight(0x8fa8d8, 0, 4, 1.6); kDim.position.set(-0.3, 2.2, -1.0); ep5.add(kDim);
+      const lowWarm = new THREE.PointLight(0xffb070, 0, 3.5, 1.6); lowWarm.position.set(-0.4, LY + 1.4, -1.5); ep5.add(lowWarm);
+      // снег
+      const SN = 1400, snG = new THREE.BufferGeometry(), snP = new Float32Array(SN * 3), snB = [];
+      for (let i = 0; i < SN; i++) snB.push([lerp(-3.2, 2.4, rnd()), lerp(-6, 4.5, rnd()), lerp(-2.55, -7.5, rnd()), rnd() * 6.28, .5 + rnd() * .7]);
+      snG.setAttribute('position', new THREE.BufferAttribute(snP, 3));
+      const snow = new THREE.Points(snG, new THREE.PointsMaterial({ size: 0.028, map: dot, color: 0xeaf2ff, transparent: true, depthWrite: false, opacity: 0.95 })); ep5.add(snow);
+      function snowAt(t, wind = 0) { for (let i = 0; i < SN; i++) { const [x, y, z, ph, sp] = snB[i]; let yy = y - t * sp; yy = ((yy + 6) % 10.5 + 10.5) % 10.5 - 6; snP[i * 3] = x + Math.sin(t * .8 + ph) * .12 + wind * ((t * .9 + ph) % 2); snP[i * 3 + 1] = yy; snP[i * 3 + 2] = z + wind * ((t * .7 + ph) % 1.5) * 2.2; } snG.attributes.position.needsUpdate = true; }
+      // пар изо рта
+      const puffT = cv(128, 128, g => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(235,240,255,.55)'); r.addColorStop(1, 'rgba(235,240,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+      const puffs = [0, 1, 2, 3].map(() => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffT, transparent: true, depthWrite: false, opacity: 0 })); ep5.add(s); return s; });
+      function puffAt(t, x, y, z, period = 2.6, off = 0, i0 = 0) { for (let i = 0; i < 2; i++) { const s = puffs[i0 + i], k = (((t + off + i * period / 2) % period) + period) % period / period; s.position.set(x + k * .12, y + k * .1, z - k * .08); s.scale.setScalar(.06 + k * .22); s.material.opacity = (1 - k) * .55 * (k > .02 ? 1 : 0); } }
+      const ghost6 = cutout(600, 1400, 0.78, 1.82, drawCreature); cuts.push(ghost6);
+      const T6 = { open: wordT(1, 'шпингал') + .5, fall: LN(2).start, grab: wordT(3, 'схватил'), slam: wordT(3, 'захлоп'), gone: LN(13).start + .2, ldoor: wordT(14, 'открыл') };
+      const KN6 = [0, .42, .84, 1.26, 1.68].map(o => LN(11).start + .25 + o);
+      const knock6 = t => KN6.reduce((a, k) => t >= k && t < k + .3 ? Math.max(a, Math.exp(-(t - k) * 16)) : a, 0);
+      function ep6State(t) {
+        momPhone.visible = false; workPhone.visible = false; floorGlow.intensity = 0; fogDraw(0, 0); ghost.material.opacity = 0;
+        const o = t < T6.open ? 0 : t < T6.slam ? ease((t - T6.open) / .5) * 1.5 : Math.max(0, 1.5 - (t - T6.slam) * 9);
+        bdoor.rotation.y = o; boltKnob.position.y = t < T6.open - .15 ? 1.33 : 1.25;
+        ldoor.rotation.y = t < T6.ldoor ? 0 : ease((t - T6.ldoor) / 1.0) * 1.2; lowWarm.intensity = t < T6.ldoor ? 0 : 4 * ease((t - T6.ldoor) / .6);
+        railBars.forEach(b => b.visible = true);
+        moonOut.intensity = 2.4; street.intensity = 22; kDim.intensity = 2.2; snowAt(t, t > T6.open && t < T6.slam + .4 ? 1 : 0); puffs.forEach(p => p.material.opacity = 0);
+        hemi.intensity = 0.6; scene.fog.density = 0.05;
+        const kj = knock6(t); bdoor.position.z = -2.42 + kj * .004;
+        return kj;
+      }
+      const S6 = {};
+      const HB = [-0.62, -3.0], MB = [-0.15, -3.05];   // где стоят на балконе герой и мама
+      S6.latch = (c, t, u) => {   // рука дёргает шпингалет — дверь распахивается, в кухню летит снег
+        realMom.userData.draw({ eyes: 'me', hands: 'glass', lips: 1 }); put(realMom, -0.4, 0, -2.72, c, 0);
+        keyLight.position.set(0.3, 1.6, -1.6); keyLight.target.position.set(-0.08, 1.3, -2.37); keyLight.intensity = 3;
+        const k = ease((t - T6.open) / .8);
+        cam(c, [lerp(0.16, 0.35, k), 1.4, lerp(-1.72, -0.6, k)], [lerp(-0.16, -0.4, k), 1.3, -2.38], lerp(38, 50, k));
+        return { focus: lerp(0.4, 2.0, k), aperture: 0.004 - k * .002, bloom: 0.5 };
+      };
+      S6.enter = (c, t, u, n) => {   // мама вваливается в кухню, хватает, утаскивает на балкон, дверь хлопает
+        if (n === 2) {
+          const k = ease((t - T6.fall) / 1.2);
+          realMom.userData.draw({ eyes: k > .6 ? 'shut' : 'me', hands: 'glass', lips: 1, mouth: 'o' }); put(realMom, -0.4, 0, lerp(-2.75, -1.95, k), c);
+          realMom.rotation.x = -0.22 * k;
+          const [sx, sy] = shake(t, k > .9 ? 0.004 * Math.exp(-(t - T6.fall - 1.1) * 4) : 0);
+          cam(c, [-0.32 + sx, 1.55 + sy - k * .08, -1.2], [-0.4, 1.25 - k * .1, -2.5], 50);
+          return { focus: 1.4, aperture: 0.002, bloom: 0.5 };
+        }
+        realMom.rotation.x = 0;
+        const g0 = T6.grab, s0 = T6.slam, k = ease((t - g0) / Math.max(.5, s0 - g0));
+        realMom.userData.draw({ eyes: 'me', hands: 'pull', lips: 1, mouth: 'line' });
+        hero.userData.draw({ view: 'front', pose: 'walk', phase: t * 7, eyes: 'wide', mouth: 'o' });
+        if (t < s0) { put(realMom, lerp(-0.45, -0.3, k), 0, lerp(-1.9, -2.95, k), c); put(hero, lerp(-0.1, -0.55, k), 0, lerp(-1.45, -2.8, k), c); }
+        else { realMom.userData.draw({ eyes: 'me', hands: 'hug', lips: 1 }); put(realMom, MB[0], 0, MB[1], c); hero.userData.draw({ view: 'front', pose: 'frozen', eyes: 'wide', mouth: 'o', pale: .6 }); put(hero, HB[0], 0, HB[1], c); }
+        const [sx, sy] = shake(t, t > s0 ? 0.008 * Math.exp(-(t - s0) * 5) : 0);
+        cam(c, [0.3 + sx, 1.5 + sy, -0.2], [-0.4, 1.2, -2.6], 44);
+        return { focus: 2.4, aperture: 0.0015, bloom: 0.5 };
+      };
+      S6.night9 = (c, t, u) => {   // общий план снаружи: двое на балконе девятого этажа, снег, двор внизу
+        realMom.userData.draw({ eyes: 'me', hands: 'hug', lips: 1 }); put(realMom, MB[0], 0, MB[1], c);
+        hero.userData.draw({ view: 'front', pose: 'frozen', eyes: 'wide', mouth: 'tight', pale: .6 }); put(hero, HB[0], 0, HB[1], c);
+        cam(c, [0.9 - u * .04, 1.9 - u * .03, -5.6], [-0.4, 1.0, -3.0], 44);
+        return { focus: 4.5, aperture: 0.001, bloom: 0.55 };
+      };
+      S6.inside = (c, t, u, n) => {   // с балкона в тёмную кухню: она стоит и улыбается; потом подходит и стучит
+        const kj = ep6State(t);
+        const near = n >= 10 ? ease((t - LN(10).start) / 1.6) : 0;
+        ghost6.userData.draw({ view: 'front', tilt: 0.3 + near * .1, phone: n === 10 ? .6 : 0 }); put(ghost6, lerp(-0.45, -0.38, near), 0, lerp(-1.25, -2.12, near), c);
+        coldRim.position.set(-0.4, 2.4, -2.9); coldRim.target.position.set(-0.4, 1.2, -1.5); coldRim.intensity = 1.4;
+        const [sx, sy] = shake(t, kj * 0.004);
+        cam(c, [-0.35 + sx, 1.45 + sy, -3.45 + u * .02], [-0.4, 1.25, -1.6], 40);
+        return { focus: lerp(2.1, 1.3, near), aperture: 0.002, bloom: 0.5 };
+      };
+      S6.empty = (c, t, u) => {
+        coldRim.position.set(-0.4, 2.4, -2.9); coldRim.target.position.set(-0.4, 1.2, -1.5); coldRim.intensity = 1.4;
+        cam(c, [-0.35, 1.45, -3.45 + u * .1], [-0.4, 1.25, -1.6], 40 - u * 2);
+        return { focus: 2.0, aperture: 0.002, bloom: 0.5 };
+      };
+      S6.hug = (c, t, u, n) => {   // крупно: мама прижимает к себе, пар изо рта, у неё иней в волосах
+        realMom.userData.draw({ eyes: n === 8 ? 'past' : 'me', hands: 'hug', lips: 1, mouth: n === 6 || n === 12 ? (Math.sin(t * 11) > 0 ? 'o' : 'line') : 'line' }); put(realMom, MB[0], 0, MB[1], c);
+        hero.userData.draw({ view: 'front', pose: 'frozen', eyes: 'wide', mouth: n === 7 ? (Math.sin(t * 10) > 0 ? 'o' : 'line') : 'tight', pale: .7 }); put(hero, HB[0], 0, HB[1] + .02, c);
+        puffAt(t, MB[0] + .02, 1.5, MB[1] - .12, 2.4, 0, 0); puffAt(t, HB[0] + .02, 1.38, HB[1] - .12, 2.0, .7, 2);
+        cam(c, [-0.4, 1.42, -4.55 + u * .03], [-0.4, 1.35, -3.0], 40);
+        return { focus: 1.5, aperture: 0.003, bloom: 0.5 };
+      };
+      S6.down = (c, t, u) => {   // взгляд вниз через перила: балкон восьмого, дверь открывается, тёплый свет
+        const k = ease((t - LN(14).start) / 1.5); railBars.forEach(b => b.visible = false);
+        cam(c, [-0.15, lerp(1.2, 0.4, k), -5.6], [-0.4, -1.9, -2.8], 46);
+        return { focus: 4, aperture: 0.0015, bloom: 0.6 };
+      };
+      S6.below = (c, t, u) => {   // она выходит на нижний балкон и поднимает голову к нам
+        const k = ease((t - LN(15).start) / 1.4), up = ease((t - wordT(15, 'подняла')) / .5);
+        railBars.forEach(b => b.visible = false);
+        ghost6.userData.draw({ view: 'front', tilt: lerp(0.35, 0, up) }); put(ghost6, -0.4, -2.7, lerp(-2.4, -3.2, k), c);
+        const [sx, sy] = shake(t, up * 0.006 * Math.exp(-(t - wordT(15, 'подняла')) * 2));
+        cam(c, [-0.15 + sx, 0.4 + sy - k * .2, -5.6 + k * .4], [-0.4, -1.6, -3.0], lerp(46, 32, up));
+        ghost6.lookAt(c.position);
+        return { focus: 3.6, aperture: 0.002, bloom: 0.6 };
+      };
+      for (const k of Object.keys(S6)) { const f = S6[k]; S6[k] = (c, t, ...a) => { ep6State(t); return f(c, t, ...a); }; }
+      for (const k of Object.keys(SHOTS)) delete SHOTS[k];
+      Object.assign(SHOTS, S6);
+    }
   }
   return {
     scene, list: Object.keys(SHOTS), has: n => n in SHOTS,

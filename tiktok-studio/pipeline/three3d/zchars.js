@@ -222,6 +222,14 @@ function drawMishaTorso(g, view, p, sit) {
 
 // ---------------------------------------------------------------- СТАРШАЯ КОЛОННЫ
 // p: headX (покачать головой), eyes dot|down, rim
+export function lantern(g, x, y, k = 1, s = 1) {   // фонарь «летучая мышь», ручка в (x, y)
+  g.save(); g.translate(x, y); g.scale(s, s);
+  if (k > 0) { g.save(); g.filter = 'blur(26px)'; g.fillStyle = `rgba(255,200,110,${.55 * k})`; g.beginPath(); g.arc(0, 95, 80, 0, 7); g.fill(); g.restore(); }
+  stick(g, [[-30, 25], [0, 0], [30, 25]], 7);
+  g.beginPath(); g.roundRect(-34, 35, 68, 110, 14); g.fillStyle = k > 0 ? '#ffd98a' : '#555'; g.fill(); outline(g, 8);
+  stick(g, [[-34, 90], [34, 90]], 6); blob(g, 0, 28, 22, 12, '#4a4f58', 6);
+  g.restore();
+}
 export function drawElder(g, p = {}) {
   const CO = '#5e6066';
   limb(g, [[260, 1080], [255, 1330]], 28, '#2a2a30'); limb(g, [[340, 1080], [345, 1330]], 28, '#2a2a30');
@@ -230,6 +238,7 @@ export function drawElder(g, p = {}) {
   g.beginPath(); g.moveTo(200, 430); g.bezierCurveTo(260, 410, 340, 410, 400, 430); g.lineTo(450, 1120); g.lineTo(150, 1120); g.closePath(); g.fillStyle = CO; g.fill(); outline(g, 11);
   stick(g, [[300, 450], [300, 1115]], 6); stick(g, [[170, 800], [430, 800]], 14, '#2f2a24');
   blob(g, 190, 970, 26, 24, '#d8c3aa', 7); blob(g, 410, 970, 26, 24, '#d8c3aa', 7);
+  if (p.lamp) lantern(g, 410, 975, p.lamp);
   const hx = 300 + (p.headX || 0), hy = 270;
   // капюшон
   g.beginPath(); g.moveTo(hx - 190, hy + 190); g.bezierCurveTo(hx - 230, hy - 120, hx - 120, hy - 230, hx, hy - 230); g.bezierCurveTo(hx + 120, hy - 230, hx + 230, hy - 120, hx + 190, hy + 190); g.closePath(); g.fillStyle = '#4a4c52'; g.fill(); outline(g, 11);
@@ -238,9 +247,10 @@ export function drawElder(g, p = {}) {
   // коса через плечо
   for (let k = 0; k < 6; k++) blob(g, hx + 110 + k * 4, hy + 170 + k * 52, 26, 30, '#b9b8b4', 6);
   const dn = p.eyes === 'down';
-  for (const ex of [hx - 52, hx + 52]) { if (dn) { stick(g, [[ex - 22, hy + 24], [ex + 22, hy + 28]], 8); } else { g.beginPath(); g.arc(ex, hy + 22, 12, 0, 7); g.fillStyle = INK; g.fill(); } }
+  const lx = p.eyes === 'left' ? -14 : p.eyes === 'right' ? 14 : 0;
+  for (const ex of [hx - 52, hx + 52]) { if (dn) { stick(g, [[ex - 22, hy + 24], [ex + 22, hy + 28]], 8); } else { if (p.wide) blob(g, ex, hy + 22, 26, 22, '#f4efe6', 6); g.beginPath(); g.arc(ex + lx, hy + 22, 12, 0, 7); g.fillStyle = INK; g.fill(); } }
   stick(g, [[hx - 86, hy - 18], [hx - 26, hy - 8]], 10); stick(g, [[hx + 86, hy - 18], [hx + 26, hy - 8]], 10);
-  stick(g, [[hx - 30, hy + 108], [hx + 30, hy + 108]], 9);
+  if (p.mouth === 'o') blob(g, hx, hy + 110, 15, 19, INK, 4); else stick(g, [[hx - 30, hy + 108], [hx + 30, hy + 108]], 9);
   stick(g, [[hx - 70, hy + 70], [hx - 60, hy + 110]], 4, 'rgba(90,60,40,.5)'); stick(g, [[hx + 70, hy + 70], [hx + 60, hy + 110]], 4, 'rgba(90,60,40,.5)');
   applyRim(g, p.rim);
 }
@@ -264,6 +274,7 @@ export function drawWalker(g, p = {}) {
   g.beginPath(); g.arc(420, 286, 12, 0, 7); g.fillStyle = INK; g.fill();
   if (s % 2) { g.beginPath(); g.roundRect(300, 330, 170, 70, 30); g.fillStyle = ['#7a2c22', '#4a5a6a', '#6a6a3a'][s % 3]; g.fill(); outline(g, 8); }   // шарф на лице
   if (p.pull) { limb(g, [[330, 520], [420, 600], [470, 560]], 24, c); blob(g, 475, 560, 24, 22, '#2a2420', 7); stick(g, [[470, 560], [600, 700]], 8, '#3a2c1a'); }
+  else if (p.lamp) { limb(g, [[320, 520], [400, 660], [470, 700]], 24, c); blob(g, 475, 700, 24, 22, '#2a2420', 7); lantern(g, 478, 705, p.lamp, .9); }
   else { const sw = Math.sin(ph) * .6; limb(g, [[320, 520], [320 + Math.sin(sw) * 100, 700], [330 + Math.sin(sw) * 160, 860]], 24, c); }
   g.restore();
   applyRim(g, p.rim, 400, 1000);
@@ -367,11 +378,18 @@ export function drawStranger(g, p = {}) {
   g.lineWidth = 11; g.strokeStyle = INK; g.stroke(body);
   stick(g, [[300, 500], [300, 1000]], 6); stick(g, [[180, 760], [420, 760]], 12, '#8a6a4a');    // молния, ремень
   const arm = p.arm || 'lamp';
+  if (arm === 'carry') {   // Миша на руках поперёк груди: голова у левого локтя
+    g.save(); g.translate(300 + (p.mx || 0), 600); g.rotate(-1.42); g.scale(.5, .5); g.translate(-300, -760);
+    drawMisha(g, { pose: 'stand', eyes: 'shut', frost: p.mishaFrost ?? 1 }); g.restore();
+    limb(g, [[205, 500], [170, 600], [235, 690]], 34, W); limb(g, [[395, 500], [445, 580], [390, 665]], 34, W);
+    blob(g, 245, 692, 26, 26, '#4a4f58', 7); blob(g, 378, 668, 26, 26, '#4a4f58', 7);
+  } else
   limb(g, [[205, 500], [165, 720], [160, 900]], 34, W);
-  if (arm === 'lamp') limb(g, [[395, 500], [460, 640], [470, 760]], 34, W);
+  if (arm === 'carry') {}
+  else if (arm === 'lamp') limb(g, [[395, 500], [460, 640], [470, 760]], 34, W);
   else if (arm === 'point') limb(g, [[395, 500], [480, 560], [560, 520]], 34, W);
   else limb(g, [[395, 500], [435, 720], [440, 900]], 34, W);
-  blob(g, 160, 910, 26, 26, '#4a4f58', 7);
+  if (arm !== 'carry') blob(g, 160, 910, 26, 26, '#4a4f58', 7);
   if (arm === 'lamp') {   // фонарь «летучая мышь»
     const lx = 470, ly = 840;
     if (lamp > 0) { g.save(); g.filter = 'blur(26px)'; g.fillStyle = `rgba(255,200,110,${.5 * lamp})`; g.beginPath(); g.arc(lx, ly, 70, 0, 7); g.fill(); g.restore(); }
@@ -379,7 +397,7 @@ export function drawStranger(g, p = {}) {
     g.beginPath(); g.roundRect(lx - 34, ly - 60, 68, 110, 14); g.fillStyle = lamp > 0 ? '#ffd98a' : '#555'; g.fill(); outline(g, 8);
     stick(g, [[lx - 34, ly - 5], [lx + 34, ly - 5]], 6); blob(g, lx, ly - 70, 26, 26, '#4a4f58', 7);
   } else if (arm === 'point') blob(g, 566, 518, 26, 26, '#4a4f58', 7);
-  else blob(g, 440, 910, 26, 26, '#4a4f58', 7);
+  else if (arm !== 'carry') blob(g, 440, 910, 26, 26, '#4a4f58', 7);
   // капюшон + маска
   g.save(); g.translate(300, 290); g.rotate(p.tilt || 0);
   blob(g, 0, 0, 175, 185, W, 12);

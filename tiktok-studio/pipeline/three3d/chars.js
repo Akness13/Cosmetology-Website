@@ -259,7 +259,7 @@ export function drawSlitFingers(g, p = {}) { // длинные чёрные па
 }
 
 // ---------------------------------------------------------------- НАСТОЯЩАЯ МАМА (серия 5): за стеклом балкона
-// p: eyes me|past|shut, lips blue 0..1, hands glass|write|down, mouth line|o
+// p: eyes me|past|shut, lips blue 0..1, hands glass|write|down|hug|pull, mouth line|o
 export function drawRealMom(g, p = {}) {
   const HAIR = '#2a1d17', ROBE = '#6a8fa8', ROBE2 = '#557a93';
   // ноги
@@ -276,6 +276,8 @@ export function drawRealMom(g, p = {}) {
   const hands = p.hands || 'glass';
   if (hands === 'glass') { stick(g, [[215, 490], [150, 400], [168, 250]]); stick(g, [[385, 490], [450, 400], [432, 250]]); hand(g, 168, 236, 34); hand(g, 432, 236, 34); }
   else if (hands === 'write') { stick(g, [[215, 490], [175, 700], [170, 900]]); stick(g, [[385, 490], [440, 380], [400, 300]]); hand(g, 396, 290, 26); stick(g, [[396, 285], [384, 250]], 10); }
+  else if (hands === 'hug') { stick(g, [[385, 490], [425, 700], [430, 900]]); hand(g, 430, 905, 24); stick(g, [[215, 490], [110, 520], [16, 560]], 16); hand(g, 22, 566, 26); }
+  else if (hands === 'pull') { stick(g, [[215, 490], [175, 700], [170, 900]]); hand(g, 170, 905, 24); stick(g, [[385, 490], [490, 560], [584, 600]], 16); hand(g, 578, 604, 26); }
   else { stick(g, [[215, 490], [175, 700], [170, 900]]); stick(g, [[385, 490], [425, 700], [430, 900]]); hand(g, 170, 905, 24); hand(g, 430, 905, 24); }
   // голова
   g.save(); g.translate(300, 290);

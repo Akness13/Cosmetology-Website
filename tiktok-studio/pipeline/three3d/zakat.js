@@ -588,7 +588,7 @@ export function buildZakat(THREE, TL) {
     for (const k of Object.keys(SHOTS)) delete SHOTS[k];
     Object.assign(SHOTS, S2);
     // ================= СЕРИЯ 3 (выбор 2 «идти по следам»): труба, тёплая земля, человек из-под снега =================
-    if (TL.number === 3) {
+    if (TL.number >= 3) {
       const D3 = new THREE.Vector3(-.45, 0, -1).normalize(), SIDE3 = new THREE.Vector3(-D3.z, 0, D3.x);   // SIDE3 — вправо от хода
       const PIPE = FIRE.clone().addScaledVector(D3, 60);
       const P3 = t => FIRE.clone().addScaledVector(D3, Math.min(57.5, 30 + t * 0.95));
@@ -626,7 +626,7 @@ export function buildZakat(THREE, TL) {
       const chunks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.12), new THREE.MeshStandardMaterial({ color: 0xe8eef8, roughness: .9 }), 18); g3.add(chunks);
       const stranger = cutout(600, 1400, .82, 1.9, drawStranger);
       const lamp = new THREE.PointLight(0xffb060, 0, 9, 1.6); scene.add(lamp);
-      const tRise = wordT(11, 'шевельн'), tUp = LN(12).start;
+      const tRise = TL.number === 3 ? wordT(11, 'шевельн') : -20, tUp = TL.number === 3 ? LN(12).start : -20;
       function snowState(t) {
         const k = clamp((t - tRise) / 2.2), up = ease(clamp((t - tUp) / 2.4));
         mound.visible = up < .98; mound.scale.set(.9 + .1 * k, .5 + .2 * k - .55 * up, .7 + .1 * k);
@@ -644,7 +644,7 @@ export function buildZakat(THREE, TL) {
       }
       function night3(t, fk = .5) { nightLight(t, fk); skyU.heat.value = .2; FOG.density = .008; inner.intensity = 1.5; steam3Anim(t); lamp.intensity = 0; snowState(t);
         lights.forEach(sp => { sp.material.opacity = .6 + .4 * Math.sin(t * 1.3 + sp.userData.ph); }); }
-      hooks.push(() => { g3.visible = TL.number === 3; lamp.intensity = 0; });
+      hooks.push(() => { g3.visible = TL.number >= 3; lamp.intensity = 0; });
       const S3 = {};
       S3.trail = (c, t, u) => {
         night3(t); const p0 = P3(t);
@@ -757,6 +757,211 @@ export function buildZakat(THREE, TL) {
       };
       for (const k of Object.keys(SHOTS)) delete SHOTS[k];
       Object.assign(SHOTS, S3);
+
+      // ================= СЕРИЯ 4: люк под снегом, Лёва один, бег к закату, огни колонны =================
+      if (TL.number === 4) {
+        mound.visible = false; chunks.visible = false;
+        const g4 = new THREE.Group(); scene.add(g4);
+        const HT = SNOW.clone();                                    // люк там, где лежал бугор
+        const RD = new THREE.Vector3(SUN.x, 0, SUN.z).normalize(), RS = new THREE.Vector3(-RD.z, 0, RD.x);   // к закату / вправо
+        const ST = HT.clone().addScaledVector(RD, -.2).addScaledVector(RS, 1.05);   // где стоит человек в белом
+        const LV = HT.clone().addScaledVector(RD, .6).addScaledVector(RS, -1.0);   // где стоит Лёва
+        const iron = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, metalness: .6, roughness: .5 });
+        const rim4 = new THREE.Mesh(new THREE.TorusGeometry(.5, .07, 10, 40), iron); rim4.rotation.x = Math.PI / 2; rim4.position.copy(HT).setY(.06); g4.add(rim4);
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.47, .47, 3, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0x40281a, emissive: 0xff8a3a, emissiveIntensity: .0, side: THREE.BackSide, roughness: .8 }));
+        shaft.position.copy(HT).setY(-1.45); g4.add(shaft);
+        const glowDisc = new THREE.Mesh(new THREE.CircleGeometry(.47, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: .9 }));
+        glowDisc.position.copy(HT).setY(-1.2); g4.add(glowDisc);
+        const rungs = new THREE.InstancedMesh(new THREE.BoxGeometry(.5, .04, .04), iron, 6); for (let i = 0; i < 6; i++) { m4.compose(HT.clone().addScaledVector(RD, .38).setY(-.15 - i * .3), q.identity(), new THREE.Vector3(1, 1, 1)); rungs.setMatrixAt(i, m4); } g4.add(rungs);
+        const lidPivot = new THREE.Group(); lidPivot.position.copy(HT).addScaledVector(RD, -.5).setY(.08); lidPivot.rotation.y = Math.atan2(RD.x, RD.z); g4.add(lidPivot);
+        const lid = new THREE.Mesh(new THREE.CylinderGeometry(.48, .48, .06, 40), [iron, new THREE.MeshStandardMaterial({ map: (() => { const t = cv(256, 256, g => { g.fillStyle = '#2a2a2e'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#141416'; g.lineWidth = 6; for (const r of [40, 80, 118]) { g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); } }); return t; })(), metalness: .5, roughness: .6 }), iron]);
+        lid.position.set(0, 0, .5); lid.castShadow = true; lidPivot.add(lid);
+        const inLight = new THREE.PointLight(0xffa050, 0, 7, 1.6); inLight.position.copy(HT).setY(.3); g4.add(inLight);
+        // снег, который заносит люк
+        const coverT = cv(256, 256, g => { const gr = g.createRadialGradient(128, 128, 20, 128, 128, 128); gr.addColorStop(0, 'rgba(236,242,250,1)'); gr.addColorStop(.7, 'rgba(230,238,248,.95)'); gr.addColorStop(1, 'rgba(230,238,248,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); });
+        const cover = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: coverT, transparent: true, roughness: .95, depthWrite: false }));
+        cover.position.copy(HT).setY(.13); cover.scale.setScalar(.9); g4.add(cover);
+        // разметённый снег вокруг люка — валик
+        const berm = new THREE.Mesh(new THREE.TorusGeometry(1.0, .22, 10, 40), new THREE.MeshStandardMaterial({ color: 0xdfe8f4, roughness: .95 })); berm.rotation.x = Math.PI / 2; berm.scale.set(1, 1, .5); berm.position.copy(HT).setY(.02); berm.receiveShadow = true; g4.add(berm);
+        // позёмка: снежинки по ветру
+        const NSN = 900, snG = new THREE.BufferGeometry(), snP = new Float32Array(NSN * 3), snSeed = [];
+        for (let i = 0; i < NSN; i++) snSeed.push([rnd(), rnd(), rnd()]);
+        snG.setAttribute('position', new THREE.BufferAttribute(snP, 3));
+        const snow4 = new THREE.Points(snG, new THREE.PointsMaterial({ color: 0xeef4ff, size: .035, transparent: true, opacity: .85, depthWrite: false })); snow4.frustumCulled = false; g4.add(snow4);
+        function snowAround(c, t, wind = 1) {
+          for (let i = 0; i < NSN; i++) { const [a, b, d] = snSeed[i];
+            const x = ((a * 24 + t * 2.4 * wind) % 24) - 12, y = ((b * 6 - t * .5) % 6 + 6) % 6, z = (d - .5) * 24;
+            snP[i * 3] = c.position.x + x * RS.x + z * RD.x; snP[i * 3 + 1] = y * .9 + Math.sin(t * 2 + i) * .05; snP[i * 3 + 2] = c.position.z + x * RS.z + z * RD.z; }
+          snG.attributes.position.needsUpdate = true;
+        }
+        // следы Лёвы от люка к гребню
+        const RUN0 = LV.clone(), tGo = LN(9).start, tRun = wordT(9, 'побежал');
+        const dRun = t => t < tGo ? 0 : t < tRun ? (t - tGo) * 1.1 : (tRun - tGo) * 1.1 + (t - tRun) * 2.6;
+        const P4 = t => RUN0.clone().addScaledVector(RD, Math.min(dRun(t), dRun(LN(12).start)));
+        const fp4 = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 12).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a3550, roughness: 1 }), 70);
+        for (let i = 0; i < 70; i++) { const pos = RUN0.clone().addScaledVector(RD, .4 + i * .55).addScaledVector(RS, i % 2 ? .1 : -.1).setY(.013);
+          m4.compose(pos, q.setFromEuler(e.set(0, Math.atan2(RD.x, RD.z), 0)), new THREE.Vector3(.055, 1, .12)); fp4.setMatrixAt(i, m4); }
+        g4.add(fp4);
+        // гребень и колонна с фонарями
+        const RIDGE = RUN0.clone().addScaledVector(RD, 120);
+        const ridge = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 16), new THREE.MeshStandardMaterial({ color: 0x1c2230, roughness: 1 }));
+        ridge.scale.set(140, 9, 22); ridge.position.copy(RIDGE).setY(-3); ridge.rotation.y = Math.atan2(RD.x, RD.z); g4.add(ridge);
+        const lanterns = [];
+        for (let i = 0; i < 26; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true }));
+          sp.userData.i = i; sp.userData.ph = rnd() * 6; g4.add(sp); lanterns.push(sp); }
+        const tLit = wordT(10, 'загорел'), tBack = LN(11).start;
+        function lanternsAt(t) {   // огни загораются по одному на гребне, потом спускаются навстречу
+          const down = clamp((t - tBack) / 14);
+          lanterns.forEach(sp => { const i = sp.userData.i, on = clamp((t - tLit - i * .07) / .3);
+            const off = (i - 13) * 2.2, p = RIDGE.clone().addScaledVector(RS, off + Math.sin(i * 1.7) * .8).addScaledVector(RD, -11 - down * 60 - (i % 3) * 1.5);
+            sp.position.copy(p).setY(lerp(5.6, 1.0, ease(down)) - Math.abs(off) * .02 + .2 * Math.sin(t * 3 + sp.userData.ph));
+            sp.scale.setScalar(1.2 * on); sp.material.opacity = on * (.8 + .2 * Math.sin(t * 7 + sp.userData.ph)); sp.visible = on > 0; });
+        }
+        // Вера Андреевна и люди с фонарями
+        const MEET = P4(LN(12).start), VERA = MEET.clone().addScaledVector(RD, 1.7).addScaledVector(RS, .25);
+        const vLamp = new THREE.PointLight(0xffb060, 0, 8, 1.5); g4.add(vLamp);
+        const wk = [0, 1, 2, 3, 4].map(i => cutout(400, 1000, .7, 1.75, drawWalker));
+        const wkLamps = wk.map(() => { const l = new THREE.PointLight(0xffa850, 0, 5, 1.8); g4.add(l); return l; });
+        function column(c, t) {
+          wk.forEach((m, i) => { const sd = [1, 3, 0, 4, 2][i];
+            m.userData.draw({ seed: sd, phase: 0, lamp: 1, rim: 'left' });
+            const p = VERA.clone().addScaledVector(RD, 1.6 + i * 1.3).addScaledVector(RS, (i % 2 ? 1 : -1) * (.8 + i * .35));
+            put(m, p.x, 0, p.z, c); wkLamps[i].position.copy(p).setY(1.0).addScaledVector(RD, -.4); wkLamps[i].intensity = .6; });
+        }
+        const elderDraw = (t, o) => elder.userData.draw(Object.assign({ lamp: 1, rim: 'back' }, o));
+        const tLid = LN(5).start + .5;
+        function hatchState(t) {
+          const lidUp = t < tLid ? 1 : 1 - ease((t - tLid) / .7);
+          lidPivot.rotation.x = 0; lidPivot.rotation.set(0, Math.atan2(RD.x, RD.z), 0); lidPivot.rotateX(-lidUp * 1.75);
+          const open = lidUp > .05; glowDisc.visible = open; inLight.intensity = open ? 2.4 * lidUp * (.9 + .1 * Math.sin(t * 5)) : 0;
+          const fill = clamp((t - tLid - .9) / 3.2); cover.material.opacity = t < tLid ? 0 : ease(fill); cover.scale.setScalar(.6 + fill * .7);
+          lid.visible = true; rim4.visible = fill < .9;
+          if (open) steam.forEach((sp, i) => { const k = ((t * .35 + i / 5) % 1); sp.visible = true; sp.position.copy(HT).add(new THREE.Vector3(Math.sin(t + i) * .15 * k, .05 + k * 1.6, Math.cos(t * .7 + i) * .1 * k)); sp.scale.setScalar(.2 + k * .6); sp.material.opacity = (1 - k) * .22 * lidUp; });
+          else steam.forEach(sp => sp.visible = false);
+        }
+        function night4(c, t, fk = .4) {
+          night3(t, fk); night2.visible = true; barrel.visible = false; hatch.visible = false; fp.visible = false; mound.visible = false; chunks.visible = false;
+          skyU.heat.value = .55; FOG.density = .0065; g4.visible = true; hatchState(t); lanternsAt(t); snowAround(c, t);
+          lights.forEach(sp => sp.visible = false);
+        }
+        hooks.push(() => { g4.visible = false; leva.scale.x = 1; vLamp.intensity = 0; wkLamps.forEach(l => l.intensity = 0); });
+        const S4 = {};
+        const strangerCarry = (c, o = {}) => { stranger.userData.draw(Object.assign({ arm: 'carry', snow: 1 }, o)); put(stranger, ST.x, 0, ST.z, c);
+          lamp.position.copy(HT).setY(.5).addScaledVector(RS, .6); lamp.intensity = 1.4; };
+        S4.lift = (c, t, u) => {
+          const L = LN(1), k = ease(clamp((t - L.start - .3) / 1.6));
+          stranger.userData.draw({ arm: 'carry', snow: 1 }); put(stranger, ST.x, lerp(-.45, 0, k), ST.z, c);
+          leva.userData.draw({ view: 'front', pose: 'stand', eyes: 'wide', mouth: 'tight', frost: 1, rim: 'back' }); put(leva, LV.x, 0, LV.z, c);
+          const cp = HT.clone().addScaledVector(RD, 6.6).addScaledVector(RS, .1);
+          cam(c, [cp.x, 1.3, cp.z], [HT.x, .85, HT.z], 44 - u * .5);
+          night4(c, t); lamp.position.copy(HT).setY(.4).addScaledVector(RS, .6); lamp.intensity = 1.6;
+          return { focus: 3.6, aperture: .002, bloom: .5 };
+        };
+        S4.hatch = (c, t, u) => {
+          const cp = HT.clone().addScaledVector(RS, -1.3).addScaledVector(RD, 1.2);
+          cam(c, [cp.x, 1.55 - u * .2, cp.z], [HT.x, -.2, HT.z], 46);
+          night4(c, t); strangerCarry(c);
+          return { focus: 1.9, aperture: .003, bloom: .8 };
+        };
+        S4.kiss = (c, t, u) => {
+          strangerCarry(c, { mishaFrost: 1 });
+          const lp = ST.clone().addScaledVector(RD, -.85).addScaledVector(RS, .25);
+          const tk = wordT(3, 'поцел'), lean = ease(clamp((t - tk + .2) / .6)) * (1 - ease(clamp((t - wordT(3, 'холодн') - .4) / .8)));
+          leva.userData.draw({ view: 'side', pose: 'stand', scarf: .3, rim: 'back' }); put(leva, lp.x, -.25 - lean * .06, lp.z, c); leva.userData.tilt = -.2 - lean * .14;
+          const cp = ST.clone().addScaledVector(RS, 3.0).addScaledVector(RD, -.42);
+          cam(c, [cp.x, 1.15, cp.z], [ST.x - RD.x * .42, 1.08, ST.z - RD.z * .42], 34 - u * .8);
+          night4(c, t); lamp.position.copy(ST).setY(.6).addScaledVector(RS, .9); lamp.intensity = 2.0;
+          return { focus: 2.0, aperture: .004, bloom: .5 };
+        };
+        S4.stranger = (c, t, u) => {
+          strangerCarry(c, { tilt: Math.sin(t * 1.6) * .03 });
+          const cp = ST.clone().addScaledVector(RS, 1.8).addScaledVector(RD, .35);
+          cam(c, [cp.x, 1.0, cp.z], [ST.x, 1.4, ST.z], 40 - u * 1.2);
+          night4(c, t); lamp.position.copy(ST).setY(.5).addScaledVector(RS, .8); lamp.intensity = 2.2;
+          return { focus: 1.8, aperture: .003, bloom: .45 };
+        };
+        S4.hatchclose = (c, t, u) => {
+          const cp = HT.clone().addScaledVector(RD, 3.2).addScaledVector(RS, .7);
+          cam(c, [cp.x, 1.15, cp.z], [HT.x - RS.x * .5, .25, HT.z - RS.z * .5], 44);
+          night4(c, t, .3);
+          leva.userData.draw({ view: 'front', pose: 'stand', frost: 1, eyes: 'wide', mouth: 'tight', rim: 'back' }); put(leva, LV.x + RS.x * .2, 0, LV.z + RS.z * .2, c);
+          return { focus: 2.2, aperture: .003, bloom: .55 };
+        };
+        S4.alone = (c, t, u) => {
+          const k = ease(u / 4.5);
+          leva.userData.draw({ view: 'front', pose: 'stand', frost: 1, eyes: 'wide', mouth: 'tight', rim: 'back' }); put(leva, LV.x, 0, LV.z, c);
+          const cp = LV.clone().addScaledVector(RD, lerp(2.4, 9, k)).addScaledVector(RS, lerp(.6, 3, k));
+          cam(c, [cp.x, lerp(1.4, 9, k), cp.z], [LV.x, lerp(1.1, 0, k), LV.z], 44);
+          night4(c, t, .3);
+          return { focus: lerp(2.5, 12, k), aperture: .002 * (1 - k), bloom: .5 };
+        };
+        S4.sunset = (c, t, u, n) => {
+          night4(c, t, .3); sunAt(LV.x, LV.z);
+          if (n === 7) {
+            leva.userData.draw({ view: 'back', pose: 'stand' }); put(leva, LV.x, 0, LV.z, c);
+            const cp = LV.clone().addScaledVector(RD, -3.4).addScaledVector(RS, .3), lk = LV.clone().addScaledVector(RD, 300);
+            cam(c, [cp.x, .9, cp.z], [lk.x, lerp(14, 4, ease(u / 5)), lk.z], 48);
+            return { focus: 2.6, aperture: .0015, bloom: .9 };
+          }
+          leva.userData.draw({ view: 'front', pose: 'stand', frost: 1, eyes: 'wide', mouth: 'tight', rim: 'back' }); put(leva, LV.x, 0, LV.z, c);
+          const cp = LV.clone().addScaledVector(RD, 2.4 + u * .1);
+          cam(c, [cp.x, 1.3, cp.z], [LV.x, 1.35, LV.z], 40);
+          breathAt(t, LV.clone().setY(1.38).addScaledVector(RD, .12), RD);
+          return { focus: 2.4, aperture: .004, bloom: .6 };
+        };
+        S4.run = (c, t, u) => {
+          night4(c, t, .3); const p0 = P4(t), running = t > tRun;
+          leva.userData.draw({ view: 'side', pose: running ? 'run' : 'walk', phase: PHQ(t * (running ? 9 : 5)), scarf: running ? 1 : .6, rim: 'left' });
+          put(leva, p0.x, 0, p0.z, c); sunAt(p0.x, p0.z);
+          const cp = p0.clone().addScaledVector(RS, 3.6).addScaledVector(RD, .3);
+          cam(c, [cp.x, 1.1, cp.z], [p0.x + RD.x * .3, 1.0, p0.z + RD.z * .3], 42);
+          return { focus: 3.4, aperture: .002, bloom: .55 };
+        };
+        S4.ridge = (c, t, u) => {
+          night4(c, t, .3); const p0 = P4(t), running = t < LN(10).start + 1.2;
+          leva.userData.draw({ view: 'back', pose: running ? 'walk' : 'stand', phase: PHQ(t * 7) }); put(leva, p0.x, 0, p0.z, c);
+          const cp = p0.clone().addScaledVector(RD, -4.6).addScaledVector(RS, .45), lk = RIDGE.clone();
+          cam(c, [cp.x, 1.5, cp.z], [lk.x, 3, lk.z], lerp(44, 32, ease(clamp((t - tLit) / 3))));
+          return { focus: 2.2, aperture: .0015, bloom: 1.0 };
+        };
+        S4.rulebg = (c, t, u) => {
+          night4(c, t, .3); const p0 = P4(t);
+          const cp = p0.clone().addScaledVector(RD, -1.5), lk = RIDGE.clone();
+          cam(c, [cp.x, 1.4, cp.z], [lk.x, 2.5, lk.z], 30);
+          return { focus: 30, aperture: 0, bloom: 1.0 };
+        };
+        S4.vera = (c, t, u) => {
+          night4(c, t, .3); column(c, t);
+          const tp = wordT(12, 'труб'), side = t > tp - .25;
+          elderDraw(t, { eyes: side ? 'left' : 'down', wide: side ? 1 : 0 }); put(elder, VERA.x, 0, VERA.z, c);
+          vLamp.position.copy(VERA).setY(1.1).addScaledVector(RD, -.4); vLamp.intensity = 1.2;
+          leva.userData.draw({ view: 'side', pose: 'stand', frost: 1, scarf: .8, rim: 'back' }); put(leva, MEET.x, 0, MEET.z, c);
+          if (!side) { const cp = MEET.clone().addScaledVector(RS, 5.6).addScaledVector(RD, .85);
+            cam(c, [cp.x, 1.25, cp.z], [MEET.x + RD.x * .85, .95, MEET.z + RD.z * .85], 42); return { focus: 3.6, aperture: .002, bloom: .6 }; }
+          const cp = VERA.clone().addScaledVector(RS, 2.2).addScaledVector(RD, -.15);
+          cam(c, [cp.x, 1.45, cp.z], [VERA.x, 1.3, VERA.z], 40 - u * .5); return { focus: 2.6, aperture: .0015, bloom: .6 };
+        };
+        S4.veraclose = (c, t, u) => {
+          night4(c, t, .3); column(c, t);
+          const tq = wordT(13, 'где'), talk = t > tq - .05 && Math.sin((t - tq) * 20) > -.2 && t < LN(13).end - .1;
+          elderDraw(t, { eyes: 'dot', mouth: talk ? 'o' : 'line' }); put(elder, VERA.x, 0, VERA.z, c);
+          vLamp.position.copy(VERA).setY(.7).addScaledVector(RD, -.5); vLamp.intensity = 2.6;
+          const cp = VERA.clone().addScaledVector(RD, -1.5).addScaledVector(RS, .25);
+          cam(c, [cp.x, 1.55, cp.z], [VERA.x, 1.55, VERA.z], 36 - u * 1.0);
+          breathAt(t, VERA.clone().setY(1.5).addScaledVector(RD, -.15), RD.clone().negate());
+          return { focus: 1.5, aperture: .004, bloom: .5 };
+        };
+        S4.choicebg = (c, t, u) => {
+          night4(c, t, .3); column(c, t);
+          elderDraw(t, { eyes: 'dot' }); put(elder, VERA.x, 0, VERA.z, c); vLamp.position.copy(VERA).setY(1.1).addScaledVector(RD, -.4); vLamp.intensity = 1.2;
+          leva.userData.draw({ view: 'back', pose: 'stand' }); put(leva, MEET.x, 0, MEET.z, c);
+          const cp = MEET.clone().addScaledVector(RD, -5.5).addScaledVector(RS, -1.6);
+          cam(c, [cp.x, 2.2, cp.z], [VERA.x, 1.0, VERA.z], 44);
+          return { focus: 5.5, aperture: .001, bloom: .7 };
+        };
+        for (const k of Object.keys(SHOTS)) delete SHOTS[k];
+        Object.assign(SHOTS, S4);
+      }
     }
   }
   return {
