@@ -1,8 +1,9 @@
 // «Застрял в мире динозавров»: папоротниковый лес конца мела (Хелл-Крик, 66 млн лет назад)
 // + пролог в наши дни (бедленды Монтаны, раскоп, слой с иридием). y — вверх, метры.
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { drawTema, drawDad, drawRexSide, drawRexFront, drawEdmonto } from './dchars.js';
-import { makeRex, makeEdmonto, skinTextures, toonGrad, inkMat, inkify } from './dmesh.js';
+import { drawTema, drawDad } from './dchars.js';
+import { rexCanvas, rexHeadPos } from './drex.js';
+import { makeEdmonto, skinTextures, toonGrad, inkMat, inkify } from './dmesh.js';
 
 export function buildDino(THREE, TL) {
   const scene = new THREE.Scene();
@@ -73,14 +74,15 @@ export function buildDino(THREE, TL) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
   const CLEAR = [[0, 0, 3], [.5, 3.2, 3], [1, 5, 2.2], [-22, 24, 8], [14, 18, 4.5], [40, -10, 3], [6, -1, 3.2], [7.5, 2.5, 2.6], [26, -22, 3], [25.6, -19.6, 2], [28.5, -22, 2.5], [27, -19, 2], [-32, 20, 3.2], [-27, 21, 2.5], [-22.4, 19.2, 2.2], [-22.4, 17, 2], [-22.2, 15, 2.5]];   // поляны: героя, бревно, костёр, лужа
   const clearOf = (x, z, pad = 0) => CLEAR.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + pad);
-  const corridor = (x, z) => (Math.abs(x - 30) < 7 && z > -70 && z < -12) || (Math.abs(z - 31) < 6 && x > -45 && x < 0);
+  const corridor = (x, z) => (Math.abs(x - 30) < 7 && z > -70 && z < -12) || (Math.abs(z - 31) < 6 && x > -45 && x < 0) || (x > 22 && x < 58 && z > -41 && z < -8) || (x > -26 && x < 2 && z > 3 && z < 19);
   function scatter(mesh, N, fn) { let k = 0; for (let i = 0; i < N * 4 && k < N; i++) { const r = fn(); if (!r) continue; mesh.setMatrixAt(k, r.m); if (r.c) mesh.setColorAt(k, r.c); k++; } mesh.count = k; mesh.instanceMatrix.needsUpdate = true; }
   const ferns = new THREE.InstancedMesh(clump(5, 1.6, 1.4, .55), plantMat(fernTex), 4200); ferns.castShadow = true; ferns.receiveShadow = true;
   scatter(ferns, 4200, () => {
     const r = Math.pow(rnd(), .7) * 160, a = rnd() * 6.28, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (clearOf(x, z, 1.2)) return null;
     let s = .6 + rnd() * 1.4 + (rnd() < .08 ? 1.5 : 0); if (corridor(x, z) || Math.hypot(x + 22, z - 31) < 9) s = .45 + rnd() * .5;
-    if (Math.abs(x + 22) < 10 && z > 15 && z < 26) s = .02;
+    if (Math.abs(x + 22) < 10 && z > 15 && z < 30.5) s = .02;
+    if (x > 22 && x < 58 && z > -32 && z < -24) s = .2;
     m4.compose(V3(x, H(x, z) - .05, z), q.setFromEuler(e.set(0, rnd() * 6, 0)), V3(s, s * (.8 + rnd() * .5), s));
     return { m: m4, c: col.setHSL(.24 + rnd() * .06, .5, .45 + rnd() * .25) };
   });
@@ -116,9 +118,9 @@ export function buildDino(THREE, TL) {
   const bark = cv(512, 512, (g, w, h) => { g.fillStyle = '#4e3a28'; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(${rnd() < .5 ? '30,20,12' : '110,90,60'},.5)`; g.lineWidth = 2 + rnd() * 6; g.beginPath(); const x = rnd() * w; g.moveTo(x, 0); g.bezierCurveTo(x + 20, h * .3, x - 20, h * .6, x + 10, h); g.stroke(); } g.fillStyle = 'rgba(70,100,40,.35)'; for (let i = 0; i < 60; i++) { g.beginPath(); g.ellipse(rnd() * w, rnd() * h * .3, 3 + rnd() * 5, 6 + rnd() * 10, 0, 0, 7); g.fill(); } });
   bark.wrapS = bark.wrapT = THREE.RepeatWrapping; bark.repeat.set(1, 3);
   const logM = new THREE.Mesh(new THREE.CylinderGeometry(.95, 1.1, 14, 18), new THREE.MeshToonMaterial({ map: bark, gradientMap: GM }));
-  logM.rotation.set(0, 0, Math.PI / 2); logM.position.copy(LOG).add(V3(0, 2.15, 0)); logM.castShadow = logM.receiveShadow = true; jungle.add(logM);
+  logM.rotation.set(0, 0, Math.PI / 2); logM.position.copy(LOG).add(V3(0, 2.55, 0)); logM.castShadow = logM.receiveShadow = true; jungle.add(logM);
   const rockMat = new THREE.MeshToonMaterial({ color: 0x8a8470, gradientMap: GM });
-  for (const dx of [-6.2, 5.8]) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 0), rockMat); r.position.copy(LOG).add(V3(dx, .75, 0)); r.scale.set(1.3, 1.3, 1.3); r.castShadow = r.receiveShadow = true; jungle.add(r); }
+  for (const dx of [-6.2, 5.8]) { const r = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 0), rockMat); r.position.copy(LOG).add(V3(dx, .95, 0)); r.scale.set(1.6, 1.6, 1.6); r.castShadow = r.receiveShadow = true; jungle.add(r); }
   const stump = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.4, 1.5, 14), new THREE.MeshToonMaterial({ map: bark, gradientMap: GM })); stump.position.copy(LOG).add(V3(8.2, .75, -.4)); jungle.add(stump);
   inkify(THREE, logM, .04); inkify(THREE, stump, .04);
   // костёр
@@ -160,7 +162,6 @@ export function buildDino(THREE, TL) {
 
   // ---------- объёмные динозавры ----------
   const skinT = skinTextures(THREE);
-  const REX = makeRex(THREE, skinT); jungle.add(REX.root);
   const herd = []; for (let i = 0; i < 12; i++) { const e = makeEdmonto(THREE, skinT, (rnd() - .5) * .04); const x = -60 + i * 9 + rnd() * 5, z = -88 - rnd() * 22; e.root.userData = { x, z, ph: rnd() * 6, sc: .8 + rnd() * .35 }; e.root.scale.setScalar(e.root.userData.sc); jungle.add(e.root); herd.push(e); }
   function herdAt(c, t) { herd.forEach(e => { const m = e.root, d = m.userData; m.visible = true; const x = d.x + t * 1.1; m.position.set(x, H(x, d.z) - .1, d.z); m.rotation.y = 0; e.update(t, t * 2.2 + d.ph); }); }
   // ---------- пролог: бедленды Монтаны, наши дни ----------
@@ -244,9 +245,24 @@ export function buildDino(THREE, TL) {
   }
   const tema = cutout(600, 1400, .72, 1.68, drawTema); tema.userData.vol = 1;
   const dad = cutout(600, 1400, .8, 1.86, drawDad); dad.userData.vol = 1;
-  const rexS = cutout(2000, 1000, 13, 6.5, drawRexSide);
-  const rexF = cutout(1200, 1400, 5.4, 6.3, drawRexFront);
-  const rexHead = cutout(800, 700, 2.6, 2.27, (g, p) => drawRexFront(g, Object.assign({ headOnly: 1 }, p)));
+  // тираннозавр: рисованная марионетка (drex.js) на плоскости, всегда в профиль к камере
+  const RXW = [-6.2, -.3, 6.8, 7.2], RXC = [4096, Math.round(4096 * 7.5 / 13)];
+  const rexTex = cv(RXC[0], RXC[1]);
+  const rex2 = new THREE.Group(), rexIn = new THREE.Group(); rex2.add(rexIn); scene.add(rex2);
+  const rexM = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), cutMat(rexTex)); rexM.material.emissiveIntensity = .18; rexM.renderOrder = 2; rexIn.add(rexM);
+  const rexSh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, opacity: 0 }));
+  rexSh.castShadow = true; rexSh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: rexTex, alphaTest: .5 }); rexIn.add(rexSh);
+  rexIn.scale.set(RXW[2] - RXW[0], RXW[3] - RXW[1], 1);
+  let rexKey = null;
+  function rexAt(c, x, z, p, y0 = null) {   // вызывать после cam(): плоскость разворачивается к камере
+    rex2.visible = true; const k = JSON.stringify(p);
+    if (k !== rexKey) { rexKey = k; rexCanvas(rexTex.userData.g, RXC[0], RXC[1], RXW, p); rexTex.needsUpdate = true; }
+    const cx = (RXW[0] + RXW[2]) / 2, cy = (RXW[1] + RXW[3]) / 2;
+    rexIn.position.set(p.flip ? -cx : cx, cy, 0);
+    const fw = new THREE.Vector3(); c.getWorldDirection(fw);   // плоскость параллельна экрану
+    rex2.position.set(x, y0 ?? gy(x, z), z); rex2.rotation.set(0, Math.atan2(-fw.x, -fw.z), 0); rex2.updateMatrixWorld(true);
+  }
+  const rexW = (lx, ly, flip) => rex2.localToWorld(V3(flip ? -lx : lx, ly, 0));
   const hand = cutout(400, 400, .3, .3, (g, p) => { g.translate(200, 230); g.rotate(-.2); g.fillStyle = '#f2d2b4'; g.strokeStyle = '#120c0a'; g.lineWidth = 12; g.lineJoin = 'round';
     g.beginPath(); g.roundRect(-90, -40, 180, 170, 50); g.fill(); g.stroke(); for (let i = 0; i < 4; i++) { g.beginPath(); g.roundRect(-85 + i * 44, -150 + Math.abs(i - 1.5) * 18, 40, 130, 20); g.fill(); g.stroke(); } g.beginPath(); g.roundRect(-150, -10, 90, 40, 20); g.fill(); g.stroke(); });
   // белая вспышка перед камерой
@@ -272,7 +288,7 @@ export function buildDino(THREE, TL) {
   function cam(c, p, look, fov = 42, roll = 0) { c.fov = fov; c.far = 4000; c.near = .02; c.updateProjectionMatrix(); c.up.set(0, 1, 0); c.position.set(...p); c.lookAt(...look); if (roll) c.rotateZ(roll); }
   function shake(t, a) { return [Math.sin(t * 37) * a, Math.sin(t * 29 + 1) * a]; }
   function frontOf(c, m, d) { m.position.copy(c.position); m.quaternion.copy(c.quaternion); m.translateZ(-d); }
-  function hideAll() { cuts.forEach(m => { m.visible = m.userData.shadow.visible = false; }); herd.forEach(e => e.root.visible = false); REX.root.visible = false; dflies.forEach(s => s.visible = false); rain.visible = false; white.material.opacity = 0; lids.material.opacity = 0; phone.visible = false; fill.intensity = 0; }
+  function hideAll() { cuts.forEach(m => { m.visible = m.userData.shadow.visible = false; }); herd.forEach(e => e.root.visible = false); rex2.visible = false; dflies.forEach(s => s.visible = false); rain.visible = false; white.material.opacity = 0; lids.material.opacity = 0; phone.visible = false; fill.intensity = 0; }
   function state(t, world) {
     hideAll(); jungle.visible = world !== 'now'; now.visible = world === 'now'; lineGlow.material.opacity = 0;
     fireAnim(t, 0); rays.visible = false; flies.visible = false;
@@ -397,60 +413,69 @@ export function buildDino(THREE, TL) {
     cam(c, [PUD.x + .2 + sx, PUD.y + .55 + sy, PUD.z + 1.2], [PUD.x, PUD.y, PUD.z], 44);
     return { focus: 1.3, aperture: .005, bloom: .5 };
   };
-  // 12. тираннозавр (объёмный): огромная нога → голова над кронами → идёт к Тёме
-  const REXP = t => { const z = -46 + (t - tQuake()) * 2.0; return V3(30, gy(30, z), z); };
+  // 12. тираннозавр: нога в упор → весь профиль над Тёмой → голова, глаз на нас
+  const RV = 2.1 / 1.15;                       // скорость: шаг 2.1 м за период STEP — стоящая нога не скользит
   const rexPh = t => ((t - tQuake() + .25) / STEP) * Math.PI;
+  const ZR = -34;                              // тропа вдоль x (коридор), идёт к -x
+  const rexX = t => { const t0 = LN(12).start; return 44.5 - RV * (t - t0); };
   S.rex = (c, t, u) => {
-    state(t); light('morn', V3(28, 0, -32)); drawPuddle(t, beats());
-    const tw = wordT(12, 'шёл') - .3, P = REXP(t);
-    REX.root.visible = true; REX.root.position.copy(P); REX.root.rotation.y = -Math.PI / 2;
-    REX.update(t, { phase: rexPh(t), yaw: Math.sin(t * .6) * .15, sway: .3 });
+    state(t); light('morn', V3(28, 0, ZR));
+    const L = LN(12), tB = wordT(12, 'двенадц') - .1, tC = wordT(12, 'шёл') - .35;
     const [sx, sy] = shake(t, quake(t) * .02);
-    if (t < tw) {
-      const k = ease((t - LN(12).start) / 2.6);
-      const cy0 = Math.max(P.y, gy(P.x + 2.2, P.z + 7.5)); cam(c, [P.x + 2.2 + sx, cy0 + 1.1 + sy, P.z + 7.5], [P.x + .5, P.y + .8 + k * 4.6, P.z + 1.5 + k * 2], 50);
-      return { focus: 7, aperture: .0015, bloom: .45 };
+    const x = rexX(t), ph = rexPh(t);
+    if (t < tB) {   // нога в упор, камера у земли
+      const xc = rexX(L.start + .67) - 1.6, cy = gy(xc, ZR + 5.2);
+      cam(c, [xc - .5 + sx, cy + .4 + sy, ZR + 6.6], [xc - 1.5, cy + 2.6, ZR], 70);
+      rexAt(c, x, ZR, { t, ph, walk: 1, flip: 1 });
+      return { focus: 5.2, aperture: .0012, bloom: .4 };
     }
-    const T = V3(28.5, 0, -22); T.y = gy(T.x, T.z);
-    tema.userData.draw({ view: 'back' }); putG(tema, T.x, T.z);
-    const hw = REX.headWorld(), C = V3(27, T.y + 1.3, -19);
-    const d1 = T.clone().sub(C).setY(0).normalize(), d2 = hw.clone().sub(C).setY(0).normalize(), dm = d1.add(d2).normalize();
-    cam(c, [C.x + sx, C.y + sy, C.z], [C.x + dm.x * 20, hw.y - 2.5, C.z + dm.z * 20], 52);
-    return { focus: 2.7, aperture: .002, bloom: .45 };
+    if (t < tC) {   // общий план: весь зверь, Тёма спиной на переднем плане
+      const xm = rexX((tB + tC) / 2) - .3, T = V3(xm + 1.4, 0, ZR + 17);
+      tema.userData.draw({ view: 'back' }); putG(tema, T.x, T.z);
+      const C = V3(xm + 2.2, 0, ZR + 21.5); C.y = gy(C.x, C.z);
+      cam(c, [C.x + sx, C.y + 1.5 + sy, C.z], [xm - .4, gy(xm, ZR) + 4.3, ZR], 50);
+      rexAt(c, x, ZR, { t, ph, walk: 1, flip: 1, look: .4 });
+      return { focus: 21, aperture: .0008, bloom: .45 };
+    }
+    // голова: опускается, глаз поворачивается к нам, пасть приоткрывается
+    const k = ease((t - tC) / 1.1);
+    const p = { t, ph, walk: 1, flip: 1, neck: .35 * k, look: k, jaw: .05 + .3 * k, headTilt: .08 * k };
+    const hp = rexHeadPos(p), hx = x - hp[0] + .65, hy = gy(x, ZR) + hp[1] + .25;
+    cam(c, [hx - .3 + sx, hy - 1.1 + sy, ZR + 6.4], [hx, hy, ZR], 46);
+    rexAt(c, x, ZR, p);
+    return { focus: 6.2, aperture: .0012, bloom: .45 };
   };
-  // 13. под бревно; ноги проходят мимо; морда нюхает у щели
+  // 13. бег к бревну → ноги проходят в упор → морда нюхает в щели под бревном
   S.log = (c, t, u) => {
     state(t); light('morn', LOG);
     const L = LN(13), tCrawl = L.start + 2.6, tSniff = wordT(13, 'нужно') - .6;
     const [sx, sy] = shake(t, quake(t) * .012);
-    if (t < tCrawl) {
-      const k = clamp((t - L.start) / 2.6); const x = LOG.x + 5 - k * 5;
-      tema.userData.draw({ view: 'side', pose: 'run', phase: PHQ(t * 9), eyes: 'wide', mouth: 'o' }); putG(tema, x, LOG.z - 1.6, 0, Math.PI);
-      REX.root.visible = true; const rz = LOG.z - 14 + k * 3; REX.root.position.set(LOG.x + 14, gy(LOG.x + 14, rz), rz); REX.root.rotation.y = Math.PI * .85; REX.update(t, { phase: rexPh(t), sway: .35 });
-      cam(c, [LOG.x + 2.5 + sx, gy(LOG.x + 2.5, LOG.z - 8) + 1.5 + sy, LOG.z - 8], [x + 1, LOG.y + 1.4, LOG.z - 1], 50);
-      return { focus: 6.5, aperture: .0015, bloom: .45 };
+    if (t < tCrawl) {   // сверху из-за бревна: Тёма бежит к нам, за ним — тираннозавр
+      const k = clamp((t - L.start) / 2.6), x = LOG.x + 4.5 - k * 4.5, tz = LOG.z - 2.2 - (1 - k) * 4;
+      const C = V3(LOG.x + 1.6, 0, LOG.z + 3.2); C.y = LOG.y + 6.2;
+      cam(c, [C.x + sx, C.y + sy, C.z], [LOG.x + 2.4, LOG.y + 1.4, LOG.z - 9], 56);
+      tema.userData.draw({ view: 'side', pose: 'run', phase: PHQ(t * 9), eyes: 'wide', mouth: 'o' });
+      putG(tema, x, tz, 0, Math.atan2(c.position.x - x, c.position.z - tz) + Math.PI);
+      rexAt(c, LOG.x + 9.5 - RV * (t - L.start), LOG.z - 10.5, { t, ph: rexPh(t), walk: 1, flip: 1, look: .3 });
+      return { focus: 8, aperture: .0012, bloom: .45 };
     }
     const TX = LOG.x - 1, tg = gy(TX, LOG.z - .1);
     tema.userData.draw({ pose: 'crouch', eyes: 'wide', mouth: 'tight', dirt: 1 }); put(tema, TX, tg, LOG.z - .1);
-    REX.root.visible = true;
     if (t < tSniff) {   // ноги проходят на переднем плане, Тёма под бревном в глубине
-      const x = TX + 9 - (t - tCrawl) * 2.4, z = LOG.z + 6; REX.root.position.set(x, gy(x, z), z); REX.root.rotation.y = Math.PI;
-      REX.update(t, { phase: rexPh(t), sway: .3 });
       const C = V3(TX + .4, 0, LOG.z + 10); C.y = gy(C.x, C.z);
       cam(c, [C.x + sx, C.y + .9 + sy, C.z], [TX, tg + 1.6, LOG.z], 44);
+      rexAt(c, TX + 5.6 - RV * (t - tCrawl), LOG.z + 5, { t, ph: rexPh(t), walk: 1, flip: 1 });
       fill.position.set(TX, tg + 1, LOG.z + 1.5); fill.intensity = 1.2;
-      return { focus: 13, aperture: .001, bloom: .35 };
+      return { focus: 10, aperture: .001, bloom: .35 };
     }
-    // морда просовывается под бревно за спиной Тёмы
-    const sn = ease((t - tSniff) / 1.4);
-    REX.root.rotation.y = Math.PI / 2;
-    REX.update(t, { phase: 0, walk: 0, bow: .8 * sn, neck: .5 * sn, crouch: .65 * sn, yaw: Math.sin(t * 2.2) * .08 * sn, jaw: .12 + Math.max(0, Math.sin(t * 9)) * .06 });
-    const tgt = V3(TX + 1.25, 0, LOG.z + .45 + (1 - sn) * 3); REX.root.position.set(tgt.x, gy(tgt.x, tgt.z + 6), tgt.z + 6); REX.root.updateMatrixWorld(true);
-    let hw = REX.headWorld(); REX.root.position.x += tgt.x - hw.x; REX.root.position.z += tgt.z - hw.z;
-    const want = tg + lerp(2.0, .62, sn); REX.root.position.y -= Math.min(1.3, Math.max(0, hw.y - want));
-    fill.position.set(TX, tg + .9, LOG.z - 1.2); fill.intensity = 1.6;
-    cam(c, [TX + .55 + sx, tg + .55 + sy, LOG.z - 3.9], [TX + .6, tg + 1.75, LOG.z + .3], 50);
-    return { focus: 3.6, aperture: .0015, bloom: .35 };
+    // морда опускается за бревном и появляется в щели рядом с Тёмой
+    const sn = ease((t - tSniff) / 1.5), sniffK = Math.max(0, Math.sin((t - tSniff) * 8.4)) * .05;
+    const p = { t, walk: 0, bow: sn, neck: 1.3 * sn, jaw: .06 + sniffK, look: -.6 * sn, blink: 0, headTilt: .32 * sn };
+    const hp = rexHeadPos(p), target = TX + .95;
+    cam(c, [TX + 1.05 + sx, tg + .55 + sy, LOG.z - 6.2], [TX + 1.05, tg + 3.0, LOG.z], 50);
+    rexAt(c, target + hp[0], LOG.z + 1.35, p, tg - .22);
+    fill.position.set(TX + 1.1, tg + .8, LOG.z + .1); fill.intensity = 2.4;
+    return { focus: 4.2, aperture: .0015, bloom: .35 };
   };
   // 14. телефон вибрирует под бревном
   S.buzz = (c, t, u) => {

@@ -411,7 +411,8 @@ tq0 = word_t(10, "задрож") - .25; STEP = 1.15
 for k in range(40):
     tb = tq0 + k * STEP
     if tb > lg_e: break
-    gn = .55 if tb < lg_s else (.6 if tb < word_t(12, "нужно") - .6 else .3)
+    if tb > word_t(12, "нужно") - .6: break   # замер и нюхает
+    gn = .55 if tb < lg_s else .6
     tstep(tb, gn)
     if rng.random() < .5: rustle(tb + .05, .5, .03, (300, 2500))
 growl(L[11]["start"] + .2, 2.6, .18); growl(word_t(11, "шёл"), 2.0, .22)
