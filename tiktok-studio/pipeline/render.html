@@ -2519,6 +2519,62 @@ SH.sms = (u, d, t) => {
   phoneUI(t, msgs, typing ? -1 : msgs.length - 1, typing);
   ctx.fillStyle = '#c99a7a'; ctx.beginPath(); ctx.ellipse(120, 1720, 90, 220, .2, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(960, 1660, 70, 180, -.3, 0, TAU); ctx.fill();
 };
+// переписка сквозь время (динозавры, серия 2): исходящее → «отправка…» → «доставлено» → ответ с подписью
+SH.chat = (u, d, t) => {
+  const ix = TL.lines.map((L, i) => L.shot === 'chat' ? i : -1).filter(i => i >= 0);
+  const L0 = TL.lines[ix[0]], out = L0.sms, inc = TL.lines[ix[3]].sms, sig = TL.lines[ix[4]];
+  const tSent = L0.start + 1.7, tDeliv = wordIn(ix[2], 'доставл'), tTyp = TL.lines[ix[3]].start - .2, tIn = tTyp + 1.0, tSig = wordIn(ix[4], 'одна');
+  const bat = t < TL.lines[ix[1]].start + 1.2 ? 9 : t < TL.lines[ix[1]].start + 3.2 ? 8 : t < tSig ? 7 : 6;
+  const zoom = sstep(tSig - .3, tSig + .9, t);
+  camera(lerp(1.0, 1.04, u / d) + zoom * .55, zoom * 150, zoom * -330);
+  ctx.fillStyle = '#05060a'; ctx.fillRect(-400, -400, W + 800, H + 800);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(540, 960, 1100, 'rgba(120,160,255,A)', .22); ctx.restore();
+  ctx.fillStyle = '#0b0b0e'; ctx.beginPath(); ctx.roundRect(150, 260, 780, 1400, 70); ctx.fill();
+  ctx.fillStyle = '#16161c'; ctx.beginPath(); ctx.roundRect(170, 280, 740, 1360, 56); ctx.fill();
+  ctx.fillStyle = '#1f1f27'; ctx.fillRect(170, 330, 740, 140);
+  ctx.fillStyle = '#6b8f5a'; ctx.beginPath(); ctx.arc(250, 400, 40, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = '600 40px Osw'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('П', 250, 402);
+  const typingIn = t > tTyp && t < tIn;
+  ctx.textAlign = 'left'; ctx.font = '600 46px Osw'; ctx.fillText('Папа', 310, 385);
+  ctx.font = '600 28px Osw'; ctx.fillStyle = typingIn ? '#6fc3ff' : 'rgba(255,255,255,.5)'; ctx.fillText(typingIn ? 'печатает…' : 'нет сети', 310, 430);
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.font = '600 30px Osw'; ctx.textAlign = 'center'; ctx.fillText('09:4' + Math.min(9, 1 + Math.floor((t - L0.start) / 9)), 540, 310);
+  const low = Math.sin(t * 6) > 0; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.strokeRect(800, 292, 56, 26);
+  ctx.fillStyle = low ? '#ff3b30' : '#ff6a5a'; ctx.fillRect(803, 295, Math.max(4, 50 * bat / 100), 20);
+  ctx.font = '600 28px Osw'; ctx.textAlign = 'right'; ctx.fillStyle = '#ff6a5a'; ctx.fillText(bat + '%', 790, 306);
+  // старое сообщение папы из серии 1
+  const wrap = (m, maxW) => { const rows = [[]]; let rw = 0; m.split(' ').forEach(w => { const ww = ctx.measureText(w + ' ').width; if (rw + ww > maxW && rows[rows.length - 1].length) { rows.push([]); rw = 0; } rows[rows.length - 1].push(w); rw += ww; }); return rows.map(r => r.join(' ')); };
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = '600 50px Osw';
+  const bub = (rows, x, y, right, col, a = 1) => { const bw = Math.max(...rows.map(r => ctx.measureText(r).width)) + 60, h = rows.length * 64 + 40, bx = right ? 890 - bw : x;
+    ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(bx, y, bw, h, 30); ctx.fill(); ctx.fillStyle = '#fff'; rows.forEach((r, k) => ctx.fillText(r, bx + 30, y + 58 + k * 64)); ctx.globalAlpha = 1; return { bx, bw, h }; };
+  let y = 520;
+  const old = wrap('Тёма. У тебя 30 дней до удара. Найди', 560); const b0 = bub(old, 200, y, false, '#2b2b36', .6); y += b0.h + 40;
+  // исходящее: набор в поле ввода → пузырь справа
+  const typed = t < tSent ? out.slice(0, Math.floor(out.length * clamp((t - L0.start - .1) / 1.4))) : '';
+  ctx.fillStyle = '#23232c'; ctx.beginPath(); ctx.roundRect(200, 1520, 600, 90, 45); ctx.fill();
+  ctx.fillStyle = typed ? '#fff' : 'rgba(255,255,255,.35)'; ctx.font = '600 44px Osw'; ctx.fillText(typed ? typed + (Math.sin(t * 10) > 0 ? '|' : '') : 'Сообщение', 235, 1580);
+  ctx.fillStyle = typed ? '#3a8cff' : '#33333d'; ctx.beginPath(); ctx.arc(850, 1565, 42, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(832, 1585); ctx.lineTo(872, 1565); ctx.lineTo(832, 1545); ctx.closePath(); ctx.fill();
+  ctx.font = '600 50px Osw';
+  if (t >= tSent) {
+    const pop = 1 - sstep(tSent, tSent + .25, t) * 0;
+    const b1 = bub(wrap(out, 560), 0, y, true, '#2f6fd6', pop); y += b1.h + 10;
+    ctx.font = '600 28px Osw'; ctx.textAlign = 'right';
+    if (t < tDeliv) { ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText('отправка…', 840, y + 26);
+      ctx.save(); ctx.translate(870, y + 16); ctx.rotate(t * 6); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, 12, 0, 4.5); ctx.stroke(); ctx.restore(); }
+    else { const k = sstep(tDeliv, tDeliv + .3, t); ctx.globalAlpha = k; ctx.fillStyle = '#7fd0ff'; ctx.fillText('доставлено ✓✓', 885, y + 26); ctx.globalAlpha = 1; }
+    ctx.textAlign = 'left'; ctx.font = '600 50px Osw'; y += 70;
+  }
+  if (typingIn) { ctx.fillStyle = '#2b2b36'; ctx.beginPath(); ctx.roundRect(200, y, 150, 80, 36); ctx.fill(); for (let k = 0; k < 3; k++) { ctx.fillStyle = `rgba(255,255,255,${.4 + .5 * (Math.sin(t * 8 - k) > 0)})`; ctx.beginPath(); ctx.arc(240 + k * 34, y + 40, 9, 0, TAU); ctx.fill(); } }
+  if (t >= tIn) {
+    if (TL.lines[ix[3]].buzz && t < tIn + .35) ctx.translate(Math.sin((t - tIn) * 120) * 6, 0);
+    const rows = wrap(inc, 560); const b2 = bub(rows, 200, y, false, '#2b2b36'); y += b2.h;
+    // подпись «— Т.» появляется на строке про подпись
+    const sk = sstep(sig.start + .3, sig.start + .8, t);
+    if (sk > 0) { ctx.globalAlpha = sk; ctx.font = 'italic 600 64px Osw'; ctx.fillStyle = '#ffd36a'; ctx.fillText('— Т.', 230, y + 70);
+      if (zoom > 0) { ctx.strokeStyle = `rgba(255,90,60,${zoom})`; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(285, y + 50, 95, 55, -.08, 0, TAU * zoom); ctx.stroke(); }
+      ctx.globalAlpha = 1; }
+  }
+  ctx.fillStyle = '#c99a7a'; ctx.beginPath(); ctx.ellipse(120, 1720, 90, 220, .2, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.ellipse(960, 1660, 70, 180, -.3, 0, TAU); ctx.fill();
+};
 SH.room = (u, d, t, li) => {
   const idx = segLines(CUR), bell = TL.lines[idx[1]] ? TL.lines[idx[1]].start : 1e9, lightK = sstep(bell, bell + .3, t);
   camera(lerp(1.0, 1.08, u / d), 0, 0);

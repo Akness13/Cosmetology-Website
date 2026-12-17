@@ -3,6 +3,7 @@
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { drawTema, drawDad } from './dchars.js';
 import { rexCanvas, rexHeadPos } from './drex.js';
+import { trikeCanvas } from './dtrike.js';
 import { makeEdmonto, skinTextures, toonGrad, inkMat, inkify } from './dmesh.js';
 
 export function buildDino(THREE, TL) {
@@ -288,7 +289,8 @@ export function buildDino(THREE, TL) {
   function cam(c, p, look, fov = 42, roll = 0) { c.fov = fov; c.far = 4000; c.near = .02; c.updateProjectionMatrix(); c.up.set(0, 1, 0); c.position.set(...p); c.lookAt(...look); if (roll) c.rotateZ(roll); }
   function shake(t, a) { return [Math.sin(t * 37) * a, Math.sin(t * 29 + 1) * a]; }
   function frontOf(c, m, d) { m.position.copy(c.position); m.quaternion.copy(c.quaternion); m.translateZ(-d); }
-  function hideAll() { cuts.forEach(m => { m.visible = m.userData.shadow.visible = false; }); herd.forEach(e => e.root.visible = false); rex2.visible = false; dflies.forEach(s => s.visible = false); rain.visible = false; white.material.opacity = 0; lids.material.opacity = 0; phone.visible = false; fill.intensity = 0; }
+  const hideAllHooks = [];
+  function hideAll() { hideAllHooks.forEach(h => h()); cuts.forEach(m => { m.visible = m.userData.shadow.visible = false; }); herd.forEach(e => e.root.visible = false); rex2.visible = false; dflies.forEach(s => s.visible = false); rain.visible = false; white.material.opacity = 0; lids.material.opacity = 0; phone.visible = false; fill.intensity = 0; }
   function state(t, world) {
     hideAll(); jungle.visible = world !== 'now'; now.visible = world === 'now'; lineGlow.material.opacity = 0;
     fireAnim(t, 0); rays.visible = false; flies.visible = false;
@@ -494,6 +496,206 @@ export function buildDino(THREE, TL) {
     raysAt(V3(0, HERO.y, -30), SUND, .5);
     return { focus: 6, aperture: .001, bloom: .7 };
   };
+
+  // ================= СЕРИЯ 2: долина у реки — стадо трицератопсов, песок, след кроссовка =================
+  if (TL.number === 2) {
+    const VX = -3000;
+    const VAL = new THREE.Group(); scene.add(VAL); VAL.visible = false;
+    const sst = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+    const RZ = -40, rc = x => RZ + 2.5 * Math.sin(x * .05);          // ось реки (локально)
+    const rd = (x, z) => Math.abs(z - rc(x));
+    const HV = (x, z) => { x -= VX; const d = rd(x, z);
+      return .5 * Math.sin(x * .03) * Math.cos(z * .04) + .25 * Math.sin(x * .11 + z * .07) + 2.2 * clamp((z - 8) / 30)
+        - 1.5 * (1 - sst(5, 13, d)) + (z < RZ - 12 ? (RZ - 12 - z) * .07 : 0); };
+    const WY = -.55;
+    const EDGE = x => { for (let d = 5; d < 16; d += .05) if (HV(VX + x, rc(x) + d) > WY + .12) return d; return 12; };   // кромка воды, м от оси
+    // земля: трава → песок → мокрый песок
+    const detail = cv(512, 512, (g, w, h) => { g.fillStyle = '#d8d8d0'; g.fillRect(0, 0, w, h); for (let i = 0; i < 4000; i++) { const v = 150 + rnd() * 105; g.fillStyle = `rgba(${v},${v},${v - 10},${.2 + rnd() * .3})`; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 2 + rnd() * 8, 1 + rnd() * 4, rnd() * 6, 0, 7); g.fill(); } });
+    detail.wrapS = detail.wrapT = THREE.RepeatWrapping; detail.repeat.set(70, 70);
+    const vg = new THREE.PlaneGeometry(320, 240, 220, 170); vg.rotateX(-Math.PI / 2); vg.translate(VX, 0, -20);
+    { const p = vg.attributes.position, cols = []; const cG = new THREE.Color(0x8a9a4a), cS = new THREE.Color(0xe2cfa2), cW = new THREE.Color(0xa58f6c), cc = new THREE.Color();
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = HV(x, z); p.setY(i, y); const d = rd(x - VX, z);
+        cc.copy(cG).lerp(cS, 1 - sst(9, 12.5, d)).lerp(cW, 1 - sst(6.3, 8.2, d)); cc.offsetHSL(0, 0, (Math.sin(x * .7) * Math.cos(z * .9)) * .02); cols.push(cc.r, cc.g, cc.b); }
+      vg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); vg.computeVertexNormals(); }
+    const vground = new THREE.Mesh(vg, new THREE.MeshToonMaterial({ map: detail, vertexColors: true, gradientMap: GM })); vground.receiveShadow = true; VAL.add(vground);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(320, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5e8e9a, roughness: .08, metalness: .45, transparent: true, opacity: .9 }));
+    water.position.set(VX, WY, RZ); VAL.add(water);
+    const glint = cv(256, 256, g => { for (let i = 0; i < 160; i++) { g.strokeStyle = `rgba(255,255,255,${.15 + rnd() * .35})`; g.lineWidth = 1 + rnd() * 2; const x = rnd() * 256, y = rnd() * 256; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 10 + rnd() * 30, y); g.stroke(); } });
+    glint.wrapS = glint.wrapT = THREE.RepeatWrapping; glint.repeat.set(30, 6);
+    const ripple = new THREE.Mesh(new THREE.PlaneGeometry(320, 60).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glint, transparent: true, opacity: .35, depthWrite: false, blending: THREE.AdditiveBlending }));
+    ripple.position.set(VX, WY + .01, RZ); VAL.add(ripple);
+    // растения: папоротники и пальмы по краю луга, хвойные стеной за лугом и за рекой
+    const inMeadow = (x, z) => (z < 2 && z > RZ + 12) && Math.abs(x) < 60;
+    const vf = new THREE.InstancedMesh(clump(5, 1.6, 1.4, .55), plantMat(fernTex), 2600); vf.castShadow = vf.receiveShadow = true;
+    scatter(vf, 2600, () => { const x = (rnd() - .5) * 220, z = -100 + rnd() * 140; const d = rd(x, z); if (d < 12.5 || (x > -20 && x < -2 && z > RZ && d < 18)) return null;
+      let s = .7 + rnd() * 1.3; if (inMeadow(x, z)) { if (rnd() < .93) return null; s = .5 + rnd() * .5; }
+      if (z > 2 && z < 7 && Math.abs(x) < 8) s *= .6;
+      m4.compose(V3(VX + x, HV(VX + x, z) - .05, z), q.setFromEuler(e.set(0, rnd() * 6, 0)), V3(s, s * (.8 + rnd() * .5), s)); return { m: m4, c: col.setHSL(.24 + rnd() * .06, .5, .45 + rnd() * .25) }; });
+    VAL.add(vf);
+    const vpt = new THREE.InstancedMesh(palmTr.geometry, trunkMat, 160), vpp = new THREE.InstancedMesh(palmTop.geometry, plantMat(fanTex), 160); vpt.castShadow = vpp.castShadow = true;
+    const vtops = [];
+    scatter(vpt, 160, () => { const x = (rnd() - .5) * 220, z = -100 + rnd() * 140; if (rd(x, z) < 13 || (x > -22 && x < 0 && z > RZ && rd(x, z) < 20) || inMeadow(x, z) || (z > -2 && z < 12 && Math.abs(x) < 6)) return null;
+      const hgt = 3 + rnd() * 6, y0 = HV(VX + x, z); m4.compose(V3(VX + x, y0, z), q.setFromEuler(e.set((rnd() - .5) * .12, 0, (rnd() - .5) * .12)), V3(1, hgt, 1)); vtops.push([VX + x, y0 + hgt, z, .8 + rnd() * .6]); return { m: m4 }; });
+    vpp.count = vtops.length; vtops.forEach(([x, y, z, s], i) => { m4.compose(V3(x, y - .2, z), q.setFromEuler(e.set(0, rnd() * 6, 0)), V3(s, s, s)); vpp.setMatrixAt(i, m4); vpp.setColorAt(i, col.setHSL(.25 + rnd() * .05, .45, .55)); });
+    VAL.add(vpt, vpp);
+    const vct = new THREE.InstancedMesh(conTr.geometry, conTr.material, 220), vcc = new THREE.InstancedMesh(coneGeo, cones.material, 880); vct.castShadow = vcc.castShadow = true; let vci = 0;
+    scatter(vct, 220, () => { const x = (rnd() - .5) * 300, z = -150 + rnd() * 190; if (rd(x, z) < 18 || (z < 10 && z > RZ + 14 && Math.abs(x) < 90)) return null;
+      const hgt = 14 + rnd() * 20, y0 = HV(VX + x, z); m4.compose(V3(VX + x, y0, z), q.identity(), V3(1, hgt, 1));
+      for (let k = 0; k < 4; k++) { const ch = hgt * (.36 - k * .05), cw = hgt * (.2 - k * .035), cy = y0 + hgt * (.3 + k * .17); vcc.setMatrixAt(vci, new THREE.Matrix4().compose(V3(VX + x, cy, z), q.setFromEuler(e.set(0, rnd() * 6, 0)), V3(cw, ch, cw))); vcc.setColorAt(vci, col.setHSL(.27 + rnd() * .05, .35 + rnd() * .15, .2 + rnd() * .1)); vci++; }
+      return { m: m4 }; });
+    vcc.count = vci; VAL.add(vct, vcc);
+    for (const im of [vct, vcc, vpt]) { const o = new THREE.InstancedMesh(im.geometry, inkMat(THREE, im === vcc ? .02 : .05), im.count); o.instanceMatrix = im.instanceMatrix; o.count = im.count; VAL.add(o); }
+    const vmist = []; for (let i = 0; i < 18; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTex, transparent: true, depthWrite: false, opacity: .3 })); const x = (rnd() - .5) * 240, z = -130 + rnd() * 60; sp.position.set(VX + x, HV(VX + x, z) + 2 + rnd() * 3, z); sp.scale.set(40 + rnd() * 30, 8 + rnd() * 5, 1); VAL.add(sp); vmist.push(sp); }
+    // пыль из-под ног стада
+    const dust = []; for (let i = 0; i < 24; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: mistTex, color: 0xd8c09a, transparent: true, depthWrite: false, opacity: 0 })); VAL.add(sp); dust.push(sp); }
+    // ---------- следы на песке ----------
+    const printTex = cv(256, 256, g => { g.translate(128, 140); g.fillStyle = 'rgba(70,52,34,.55)'; g.beginPath(); g.ellipse(0, 10, 70, 58, 0, 0, 7); g.fill();
+      for (let i = 0; i < 3; i++) { const a = -.7 + i * .7; g.beginPath(); g.ellipse(Math.sin(a) * 78, -Math.cos(a) * 70, 20, 26, a, 0, 7); g.fill(); }
+      g.strokeStyle = 'rgba(255,240,210,.35)'; g.lineWidth = 6; g.beginPath(); g.ellipse(0, 10, 74, 62, 0, 3.6, 6); g.stroke(); });
+    const shoeTex = cv(256, 640, g => {   // подошва 42-го: протектор «ёлочкой»
+      g.translate(128, 320); const sole = new Path2D(); sole.moveTo(0, -300); sole.bezierCurveTo(95, -300, 110, -120, 92, 0); sole.bezierCurveTo(80, 90, 60, 130, 62, 200); sole.bezierCurveTo(64, 290, -64, 300, -66, 200); sole.bezierCurveTo(-68, 120, -98, 40, -96, -60); sole.bezierCurveTo(-94, -240, -70, -300, 0, -300);
+      g.fillStyle = 'rgba(62,46,30,.6)'; g.fill(sole); g.save(); g.clip(sole); g.strokeStyle = 'rgba(230,214,180,.55)'; g.lineWidth = 9;
+      for (let y = -290; y < 300; y += 26) { g.beginPath(); g.moveTo(-110, y + 18); g.lineTo(0, y); g.lineTo(110, y + 18); g.stroke(); }
+      g.fillStyle = 'rgba(62,46,30,.55)'; g.beginPath(); g.ellipse(0, 210, 46, 60, 0, 0, 7); g.fill(); g.restore();
+      g.strokeStyle = 'rgba(255,244,220,.45)'; g.lineWidth = 7; g.stroke(sole); });
+    const decalMat = tex => new THREE.MeshToonMaterial({ map: tex, transparent: true, depthWrite: false, gradientMap: GM, polygonOffset: true, polygonOffsetFactor: -2 });
+    const tp = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), decalMat(printTex), 120);
+    let tpi = 0; const BANK = z => rc(0) + 7.6;
+    for (let k = 0; k < 6; k++) for (let i = 0; i < 18 && tpi < 120; i++) {   // шесть цепочек следов к воде и вдоль берега
+      const x = -14 + k * 3.2 + i * 1.05 + (i % 2) * .3, z = rc(x) + EDGE(x) + 1.4 - k * .25 + (i % 2 ? .45 : -.45) - Math.max(0, 6 - i) * .55, sc = (i % 2 ? .62 : .5) * (k === 4 ? .45 : 1);
+      m4.compose(V3(VX + x, HV(VX + x, z) + .012, z), q.setFromEuler(e.set(0, -Math.PI / 2 + (rnd() - .5) * .3, 0)), V3(sc, 1, sc)); tp.setMatrixAt(tpi++, m4); }
+    tp.count = tpi; VAL.add(tp);
+    const SHOE = [];   // цепочка кроссовок: из воды вдоль берега — в сторону болота (+x)
+    for (let i = 0; i < 9; i++) SHOE.push([4.2 + i * .78, (i % 2 ? .14 : -.14), i]);
+    const sp4 = new THREE.InstancedMesh(new THREE.PlaneGeometry(.12, .3).rotateX(-Math.PI / 2), decalMat(shoeTex), SHOE.length);
+    SHOE.forEach(([x, dz], i) => { const z = rc(x) + EDGE(x) + .7 + dz; m4.compose(V3(VX + x, HV(VX + x, z) + .014, z), q.setFromEuler(e.set(0, -Math.PI / 2 + .08 * (i % 2 ? 1 : -1), 0)), V3(1, 1, 1)); sp4.setMatrixAt(i, m4); });
+    VAL.add(sp4);
+    const PR = (() => { const [x, dz] = SHOE[2]; const z = rc(x) + EDGE(x) + .7 + dz; return V3(VX + x, HV(VX + x, z), z); })();   // «тот самый» отпечаток
+    // кроссовки Тёмы сверху (для крупного плана)
+    const feetTex = cv(512, 512, g => { for (const s of [-1, 1]) { g.save(); g.translate(256 + s * 70, 270); g.rotate(s * .08);
+      g.beginPath(); g.ellipse(0, 0, 52, 150, 0, 0, 7); g.fillStyle = '#e8e2d6'; g.fill(); g.lineWidth = 9; g.strokeStyle = '#15110c'; g.stroke();
+      g.beginPath(); g.ellipse(0, -40, 40, 90, 0, 0, 7); g.fillStyle = '#c0472f'; g.fill(); g.stroke(); g.strokeStyle = '#f4f0e8'; g.lineWidth = 6; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(-22, -60 + k * 22); g.lineTo(22, -60 + k * 22); g.stroke(); }
+      g.fillStyle = '#3c5a8a'; g.fillRect(-46, 120, 92, 140); g.restore(); } });
+    const feet = new THREE.Mesh(new THREE.PlaneGeometry(.62, .62).rotateX(-Math.PI / 2), new THREE.MeshToonMaterial({ map: feetTex, transparent: true, alphaTest: .05, gradientMap: GM })); VAL.add(feet);
+    // ---------- трицератопсы: рисованные марионетки на плоскостях ----------
+    const TWA = [-4.8, -.2, 4.3, 4.6], TWC = [-2.0, -.1, 2.2, 1.9];
+    function trike(cw, calf) {
+      const W = calf ? TWC : TWA, ch = Math.round(cw * (W[3] - W[1]) / (W[2] - W[0]));
+      const tex = cv(cw, ch), grp = new THREE.Group(), inn = new THREE.Group(); grp.add(inn); VAL.add(grp);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), cutMat(tex)); m.material.emissiveIntensity = .2; m.renderOrder = 2; inn.add(m);
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true, opacity: 0 }));
+      sh.castShadow = true; sh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: .5 }); inn.add(sh);
+      inn.scale.set(W[2] - W[0], W[3] - W[1], 1);
+      let key = null;
+      return { grp, W, at(c, x, z, p, y0 = null) {
+        grp.visible = true; const pp = Object.assign({}, p, { calf: calf ? 1 : 0 }); if (pp.ph !== undefined) pp.ph = PHQ(pp.ph * 2) / 2;
+        const k = JSON.stringify(pp); if (k !== key) { key = k; trikeCanvas(tex.userData.g, cw, ch, W, pp); tex.needsUpdate = true; }
+        const cx = (W[0] + W[2]) / 2, cy = (W[1] + W[3]) / 2; inn.position.set(p.flip ? -cx : cx, cy, 0);
+        const fw = new THREE.Vector3(); c.getWorldDirection(fw);
+        grp.position.set(x, y0 ?? HV(x, z), z); grp.rotation.set(0, Math.atan2(-fw.x, -fw.z), 0); } };
+    }
+    const AD = [0, 1, 2, 3, 4, 5].map(i => trike(i < 2 ? 2048 : 1024, false)), CF = [0, 1, 2].map(i => trike(i === 0 ? 1536 : 768, true));
+    const allT = [...AD, ...CF];
+    const TOM = 2 * Math.PI / 1.6, TV = .84 * TOM / Math.PI;   // фаза/с и скорость (ступня не скользит)
+    const MZ = -17;   // середина луга
+    // стадо идёт по лугу в +x
+    const HERD = [[-6, MZ - 2], [-13, MZ + 3], [-20, MZ - 4], [-27, MZ + 1], [-34, MZ - 3], [-3, MZ - 8]], CALVES = [[-10.5, MZ + 4.6, 1], [-24, MZ + 2.8, 3], [-31, MZ - 1, 4]];
+    const T8 = () => LN(8).start;
+    function herdWalk(c, t, opt = {}) {
+      const dt = t - T8() + (opt.off || 0);
+      HERD.forEach(([x, z], i) => AD[i].at(c, VX + x + dt * TV, z, { ph: dt * TOM + i * 1.3, seed: i, blink: ((t + i) % 4) < .15 ? 1 : 0, head: opt.head?.[i] ?? Math.sin(t * .7 + i) * .1 }));
+      CALVES.forEach(([x, z, mom], i) => CF[i].at(c, VX + x + dt * TV, z, { ph: dt * TOM * 1.25 + i, seed: i, blink: ((t * 1.3 + i) % 3) < .12 ? 1 : 0, head: Math.sin(t * 1.3 + i) * .15 }));
+      dust.forEach((sp, i) => { const a = HERD[i % HERD.length], x = VX + a[0] + dt * TV - 1.5 - (i % 3) * 1.6, z = a[1] + .3; sp.position.set(x, HV(x, z) + .4 + (i % 3) * .2, z); sp.scale.set(4 + (i % 4), 1.6, 1); sp.material.opacity = .22; });
+    }
+    const TEMA_EDGE = V3(VX + 1.5, 0, 6.5); TEMA_EDGE.y = HV(TEMA_EDGE.x, TEMA_EDGE.z);
+    function st2(t, preset, at) {
+      state(t, 'val'); jungle.visible = false; now.visible = false; VAL.visible = true; light(preset, at);
+      allT.forEach(o => o.grp.visible = false); dust.forEach(sp => sp.material.opacity = 0); feet.visible = false;
+      ripple.material.map.offset.set(t * .02, Math.sin(t * .3) * .01);
+    }
+    hideAllHooks.push(() => { VAL.visible = false; });
+    const S2 = {};
+    // 1. утро на краю леса: Тёма сидит, печатает папе
+    S2.type = (c, t, u) => {
+      const P = TEMA_EDGE; st2(t, 'morn', P);
+      tema.userData.draw({ pose: 'sit', eyes: 'dot', mouth: 'line', phone: 1, dirt: 1, rim: 'left' }); put(tema, P.x, P.y, P.z);
+      cam(c, [P.x + .35, P.y + 1.0, P.z + 1.9 - u * .08], [P.x, P.y + .78, P.z], 40);
+      fill.position.set(P.x + .3, P.y + .9, P.z + 1.2); fill.color.set(0xaaccff); fill.intensity = .35;
+      return { focus: 2.3, aperture: .003, bloom: .45 };
+    };
+    // 7. телефон выключен — Тёма уходит к лугу
+    S2.off = (c, t, u) => {
+      const P = TEMA_EDGE; st2(t, 'morn', P); const k = ease(u / 4), x = P.x - .3, z = P.z - .4 - k * 3.2;
+      tema.userData.draw({ view: u < .9 ? 'front' : 'back', pose: u < .9 ? 'stand' : 'walk', phase: PHQ(t * 5) }); put(tema, x, HV(x, z), z);
+      cam(c, [P.x + .6, P.y + 1.55, P.z + 2.6], [x - .3, P.y + .9, z - 6], 46);
+      return { focus: 3, aperture: .002, bloom: .5 };
+    };
+    // 8. стадо на лугу, Тёма за папоротником
+    S2.herd = (c, t, u) => {
+      const P = V3(VX - 2, 0, 1.2); P.y = HV(P.x, P.z); st2(t, 'day', V3(VX - 10, 0, MZ)); herdWalk(c, t);
+      tema.userData.draw({ view: 'back' }); put(tema, P.x, P.y - .45, P.z);
+      const [sx, sy] = shake(t, .006);
+      cam(c, [P.x + .9 + sx, P.y + 1.7 + sy, P.z + 2.6 - u * .2], [VX - 12, -1.6, MZ - 3], 46);
+      return { focus: 15, aperture: .0012, bloom: .45 };
+    };
+    // 9. детёныш с рогами назад — телевик
+    S2.calves = (c, t, u) => {
+      st2(t, 'day', V3(VX - 10, 0, MZ)); herdWalk(c, t); AD[1].grp.visible = false;
+      const dt = t - T8(), cx = VX + CALVES[0][0] + dt * TV, cz = CALVES[0][1];
+      cam(c, [cx + .5, HV(cx, cz) + 1.0, cz + 4.8], [cx + .9, HV(cx, cz) + .95, cz], 30);
+      return { focus: 3.6, aperture: .003, bloom: .4 };
+    };
+    // 10. взрослый поднимает голову, фыркает в сторону Тёмы
+    const GA = V3(VX + 6, 0, -7);
+    S2.guard = (c, t, u) => {
+      st2(t, 'day', GA); herdWalk(c, t, { off: 6 });
+      const L = LN(10), tu = L.start + .4, tw = wordT(10, 'бьют'), up = ease((t - tu) / .8), sn = t > tw ? Math.exp(-(t - tw) * 2.5) : 0;
+      AD[0].at(c, GA.x, GA.z, { walk: 0, ph: 0, seed: 0, head: lerp(-.5, .55, up) + sn * .1, jaw: sn * .6, snort: sn, flip: 1, look: -1, blink: 0 });
+      const P = V3(GA.x - 6.5, 0, GA.z + 4); P.y = HV(P.x, P.z);
+      tema.userData.draw({ view: 'back' }); put(tema, P.x, P.y - .4, P.z);
+      const [sx, sy] = shake(t, sn * .02);
+      cam(c, [P.x - .5 + sx, P.y + 1.15 + sy, P.z + 2.8], [GA.x - 3.0, HV(GA.x, GA.z) + 2.0, GA.z], 47 - u * .6);
+      dust.slice(0, 4).forEach((sp, i) => { sp.position.set(GA.x - 3 - i * .7, HV(GA.x, GA.z) + 2.2 + i * .1, GA.z + .2); sp.scale.set(1 + sn * 2 + i * .4, .6 + sn, 1); sp.material.opacity = .4 * sn; });
+      return { focus: 7, aperture: .002, bloom: .45 };
+    };
+    // 11. река: стадо пьёт, Тёма пьёт с ладоней
+    const RB = x => rc(x) + EDGE(x);   // кромка воды
+    S2.river = (c, t, u) => {
+      st2(t, 'day', V3(VX, 0, RZ + 8));
+      [[2, 0, 4.0], [9, 1, 4.6], [16, 2, 4.2], [24, 3, 5]].forEach(([x, s, dz], i) => AD[i].at(c, VX + x, RB(x) + dz, { walk: 0, ph: 0, seed: s, head: -1, blink: 0, flip: 1 }));
+      CF[0].at(c, VX + 5.5, RB(5.5) + 1.8, { walk: 0, ph: 0, head: -1, flip: 1 });
+      const P = V3(VX - 4, 0, RB(-4) + .5); P.y = HV(P.x, P.z);
+      tema.userData.draw({ pose: 'crouch', eyes: 'shut', mouth: 'o', dirt: 1 }); put(tema, P.x, P.y, P.z);
+      cam(c, [P.x - 7, P.y + 1.5, P.z + .5 - u * .1], [P.x + 8, WY + 1.0, RB(4) + .4], 44);
+      return { focus: 6.5, aperture: .0015, bloom: .5 };
+    };
+    // 12. мокрый песок: следы стада … и чужой след
+    S2.sand = (c, t, u) => {
+      st2(t, 'day', PR);
+      const k = ease(u / 3.1), x = lerp(PR.x - 5, PR.x - .6, k), z = PR.z + .4;
+      cam(c, [x, PR.y + .55, z + .9], [x + 1.6, PR.y, z - .35], 44);
+      return { focus: 1.6, aperture: .004, bloom: .4 };
+    };
+    // 13. отпечаток кроссовка рядом с ногами Тёмы — сверху
+    S2.print = (c, t, u) => {
+      st2(t, 'day', PR);
+      feet.visible = true; feet.position.set(PR.x - .42, PR.y + .02, PR.z + .1); feet.rotation.set(0, -Math.PI / 2 + .1, 0);
+      cam(c, [PR.x - .12, PR.y + 1.25 - u * .06, PR.z + .02], [PR.x - .12, PR.y, PR.z], 40);
+      c.up.set(1, 0, 0); c.lookAt(PR.x - .12, PR.y, PR.z);
+      return { focus: 1.1, aperture: .003, bloom: .35 };
+    };
+    // выбор: закат, цепочка следов уходит к тёмному болоту; стадо на берегу
+    S2.choicebg = (c, t, u) => {
+      st2(t, 'sunset', PR);
+      [[-9, 0], [-3.5, 1]].forEach(([x, s], i) => AD[i].at(c, VX + x, RB(x) + 1.0, { walk: 0, ph: 0, seed: s, head: .1 * Math.sin(t + i), blink: 0 }));
+      const P = V3(PR.x - 1.5, 0, PR.z + .9); P.y = HV(P.x, P.z);
+      tema.userData.draw({ view: 'back' }); put(tema, P.x, P.y, P.z);
+      cam(c, [P.x - 2.2, P.y + 1.7, P.z + 2.0], [P.x + 30, P.y - .5, P.z - 4], 46);
+      return { focus: 3, aperture: .001, bloom: .7 };
+    };
+    for (const k of Object.keys(S)) delete S[k];
+    Object.assign(S, S2);
+  }
 
   return {
     scene, list: Object.keys(S), has: n => n in S,
