@@ -277,3 +277,58 @@ export function horsetail(g, x, y, s, C, r, sway = 0) {   // хвощи: сег�
       g.strokeStyle = rgb(mix(C.leaf, C.lit, .3), .9); g.lineWidth = Math.max(1, s * .006); for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + sd * wl * .6, py - wl * .1, px + sd * wl, py + wl * .5); g.stroke(); }
       g.fillStyle = rgb(C.dark); g.fillRect(px - s * .01, py - 1, s * .02, 2); } }
 }
+
+// ---------- общие помощники для серий ----------
+// 2D-марионетка из холста cw×ch (опорная строка подошв foot), ростом hM метров
+export function Puppet(drawFn, cw = 600, ch = 1400, hM = 1.72, foot = 1345) {
+  const c = canvas(cw, ch), q = c.getContext('2d'); let key = '';
+  const get = p => { const k = JSON.stringify(p); if (k !== key) { key = k; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, cw, ch); q.save(); drawFn(q, p); q.restore(); } return c; };
+  return {
+    // g — целевой контекст, st — сцена; x — центр, y — уровень подошв (м), d — глубина
+    draw(g, st, x, y, d, p, L, opt = {}) {
+      const [X, Y, s] = st.P(x, y, d), k = s * hM / ch * (opt.scale || 1), img = get(p);
+      const bx = X - cw / 2 * k, by = Y - foot * k;
+      if (opt.contact) contact(g, X, Y, cw * .36 * k, cw * .08 * k, opt.contact);
+      litSprite(g, bx, by, cw * k, ch * k, qq => { if (opt.flip) { qq.save(); qq.translate(X, 0); qq.scale(-1, 1); qq.translate(-X, 0); } if (opt.rot) { qq.translate(X, Y); qq.rotate(opt.rot); qq.translate(-X, -Y); } qq.drawImage(img, bx, by, cw * k, ch * k); if (opt.flip) qq.restore(); }, L, opt.shadow ? Object.assign({ footY: Y }, opt.shadow) : null);
+      return { X, Y, s, k };
+    },
+    // в экранных координатах: X,Y — подошвы, px — высота фигуры в пикселях
+    screen(g, X, Y, px, p, L, opt = {}) { const k = px / ch, img = get(p), bx = X - cw / 2 * k, by = Y - foot * k;
+      litSprite(g, bx, by, cw * k, ch * k, qq => { if (opt.flip) { qq.translate(X, 0); qq.scale(-1, 1); qq.translate(-X, 0); } qq.drawImage(img, bx, by, cw * k, ch * k); }, L); return k; }
+  };
+}
+// снегопад: слои по глубине, детерминированный по t
+export function snowfall(g, t, o = {}) {
+  const r = rng(o.seed || 77), n = o.n || 260, wind = o.wind ?? .25, col = o.col || '235,242,255';
+  g.save();
+  for (let i = 0; i < n; i++) { const z = r(), sz = lerp(1.2, o.big || 7, z * z), sp = lerp(40, 260, z) * (o.speed || 1), x0 = r() * (W + 400) - 200, y0 = r() * (H + 200), ph = r() * 6.28;
+    const y = (y0 + t * sp) % (H + 200) - 100, x = ((x0 + t * sp * wind + Math.sin(t * .8 + ph) * 30 * z) % (W + 400) + W + 400) % (W + 400) - 200;
+    const a = (o.a ?? .85) * lerp(.35, 1, z);
+    if (sz > 4.5) { g.filter = `blur(${(sz - 4.5) * .8}px)`; } else g.filter = 'none';
+    g.fillStyle = `rgba(${col},${a})`; g.beginPath(); g.arc(x, y, sz, 0, 7); g.fill(); }
+  g.restore();
+}
+// пар изо рта: облачка от (X,Y) в направлении dir, период per
+export function breath(g, t, X, Y, s, o = {}) {
+  const per = o.per || 2.6, ph = ((t + (o.off || 0)) % per) / per; if (ph > .55) return;
+  const k = ph / .55; g.save();
+  for (let i = 0; i < 4; i++) { const kk = clamp(k - i * .08); if (kk <= 0) continue; const x = X + (o.dx ?? .6) * s * kk * (1 + i * .3), y = Y - .15 * s * kk - i * .05 * s, rr = s * (.06 + kk * .2);
+    const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, `rgba(230,238,250,${.32 * (1 - kk)})`); gr.addColorStop(1, 'rgba(230,238,250,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+  g.restore();
+}
+export function glowDot(g, x, y, r, col, a = 1) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgb(col, a)); gr.addColorStop(.25, rgb(col, a * .45)); gr.addColorStop(1, rgb(col, 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+// перспективная плоскость из текстуры («мод-7»): z — расстояние от камеры вдоль плоскости, y камеры — высота над плоскостью
+export function Ground7(tex, ppm, x0, zLen) {
+  const mips = [tex]; let c = tex; for (let i = 0; i < 4; i++) { const n = canvas(c.width / 2, c.height / 2), q = n.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, n.width, n.height); mips.push(n); c = n; }
+  const U = x => (x - x0) * ppm, V = z => (zLen - z) * ppm;
+  return { tex, ppm, x0, zLen, U, V,
+    draw(g, cam, o = {}) {
+      const yh = H / 2 + (cam.tilt || 0), y0 = Math.max(o.yTop ?? 0, Math.ceil(yh + 1)), y1 = o.yBot ?? H, step = o.step || 2;
+      for (let Y = y0; Y < y1; Y += step) {
+        const dz = cam.y * cam.F / (Y + step / 2 - yh), z = (cam.z || 0) + dz; if (z > zLen || z < 0) continue;
+        const mpp = dz / cam.F, half = W / 2 * mpp, tpp = mpp * ppm, vpp = ppm * dz * dz / (cam.y * cam.F); let lv = 0; while (lv < mips.length - 1 && tpp > 2 ** (lv + 1)) lv++;
+        const m = mips[lv], f = m.width / tex.width;
+        g.drawImage(m, U(cam.x - half) * f, V(z) * f, 2 * half * ppm * f, Math.max(1, f * step * vpp), 0, Y, W, step);
+      }
+    } };
+}
