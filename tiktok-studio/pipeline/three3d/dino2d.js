@@ -1,0 +1,435 @@
+// «Застрял в мире динозавров», серия 2+: рисованный 2D-мир (без 3D-геометрии).
+// Каждый кадр — многоплановая сцена (paint2d.Stage): запечённые живописные планы + живые персонажи и частицы.
+import { W, H, clamp, lerp, sst, ease, rng, canvas, mix, rgb, shade, noise2, Stage, litSprite, contact,
+  paintSky, paintRange, paintForest, paintMeadow, fernClump, cycad, horsetail, frond, palm } from './paint2d.js';
+import { drawTema } from './dchars.js';
+import { drawTrike } from './dtrike.js';
+
+export function buildDino2D(TL) {
+  const LN = n => TL.lines[n - 1];
+  const wordT = (n, sub) => { const L = LN(n); const w = (L.words || []).find(w => w.w.toLowerCase().includes(sub)); return w ? w.t : L.start; };
+  const out = canvas(W, H), g = out.getContext('2d');
+
+  // ---------- палитры времени суток ----------
+  const TOD = {
+    morn: { sky: { zen: '#5f95c8', mid: '#a9cbd9', hor: '#f7e0b4', sunCol: '#ffd68a', cloudLit: '#fff0d6', cloudShade: '#9fb0c6', clouds: 5, cloudY: [.12, .4], cirrus: .45, glow: 1.15 },
+      mtn: ['#7f9ab8', '#c9d2cc'], mtn2: ['#94aec4', '#dcdccc'], haze: '#e9e2c8', far: { trunk: '#5d6f70', dark: '#55716c', leaf: '#6d8a7c', lit: '#c9d3b0', sx: -1 },
+      mid: { trunk: '#3b3a2a', dark: '#2f4a32', leaf: '#47693c', lit: '#c9c27a', sx: -1 }, near: { trunk: '#2a2418', dark: '#1d2e1c', leaf: '#33512c', lit: '#d8c070', sx: -1 },
+      grass: { col: '#a3ad58', lit: '#efdc8c', dark: '#5a6e2c' }, plant: { trunk: '#5a4630', dark: '#2c4a22', leaf: '#4f7f34', lit: '#c8d870' },
+      sun: [.14, .55], rim: '#ffe0a0', amb: '#8aa6c0', bounce: '#6a7a30', dir: [-1, -.4] },
+    day: { sky: { zen: '#3a78c4', mid: '#86b9df', hor: '#dcecec', sunCol: '#fff4d8', cloudLit: '#ffffff', cloudShade: '#a8b8cc', clouds: 7, cloudY: [.1, .42], cirrus: .3, glow: .7 },
+      mtn: ['#6f8fb0', '#bdd0d6'], mtn2: ['#8aa6c0', '#d4e0e0'], haze: '#d9e6e2', far: { trunk: '#55686a', dark: '#4f6e68', leaf: '#678a78', lit: '#c4d8b8', sx: 1 },
+      mid: { trunk: '#3b3a2a', dark: '#284a30', leaf: '#3f6e3a', lit: '#bcd27a', sx: 1 }, near: { trunk: '#2a2418', dark: '#1a3020', leaf: '#2f5a2c', lit: '#c8dc78', sx: 1 },
+      grass: { col: '#9db454', lit: '#e4ec92', dark: '#4e6a2a' }, plant: { trunk: '#5a4630', dark: '#25461f', leaf: '#4a8034', lit: '#cfe27a' },
+      sun: [.86, .12], rim: '#fff6d8', amb: '#8ab0d8', bounce: '#7a8a3a', dir: [1, -1.2] },
+    eve: { sky: { zen: '#40669e', mid: '#9fb8cf', hor: '#f2d6a8', sunCol: '#ffc878', cloudLit: '#fff0d0', cloudShade: '#a7aabf', clouds: 6, cloudY: [.1, .38], cirrus: .45, glow: .95 },
+      mtn: ['#7a8cad', '#cfcfc4'], mtn2: ['#90a2bc', '#ded8c8'], haze: '#eadcc0', far: { trunk: '#5f6868', dark: '#566c66', leaf: '#6f8676', lit: '#dcd0a0', sx: 1 },
+      mid: { trunk: '#3b3424', dark: '#2c4630', leaf: '#45683a', lit: '#e0c878', sx: 1 }, near: { trunk: '#2a2418', dark: '#1c2e1e', leaf: '#33532c', lit: '#e8c870', sx: 1 },
+      grass: { col: '#a8a858', lit: '#f0d890', dark: '#56682c' }, plant: { trunk: '#5a4630', dark: '#2a4622', leaf: '#527c36', lit: '#e0d070' },
+      sun: [.8, .45], rim: '#ffe0a8', amb: '#8aa0c8', bounce: '#7a7a3a', dir: [1, -.6] },
+    dusk: { sky: { zen: '#26305c', mid: '#b55f72', hor: '#ffaa5a', sunCol: '#ff9a48', cloudLit: '#ffb27a', cloudShade: '#5a4466', clouds: 6, cloudY: [.12, .4], cirrus: .6, glow: 1.4 },
+      mtn: ['#4a3a62', '#b06a6a'], mtn2: ['#5d4870', '#c97a6a'], haze: '#d78a6a', far: { trunk: '#2a2030', dark: '#2f2640', leaf: '#3e3450', lit: '#d07a60', sx: 1 },
+      mid: { trunk: '#1c1620', dark: '#1e1a2a', leaf: '#2a2636', lit: '#e08850', sx: 1 }, near: { trunk: '#120e12', dark: '#120f18', leaf: '#1c1a24', lit: '#f09048', sx: 1 },
+      grass: { col: '#6a5a4a', lit: '#e8a060', dark: '#2a2228' }, plant: { trunk: '#1c1620', dark: '#16141c', leaf: '#262230', lit: '#e88a50' },
+      sun: [.7, .86], rim: '#ffb070', amb: '#7a6a9a', bounce: '#5a3a30', dir: [1, -.2] },
+  };
+
+  // ---------- общие сборки планов ----------
+  function skyPlane(st, P, o = {}) {
+    { const m = o.margin || 1.35, ch = H * m * .5, V0 = ch / 2 + (st.cam0.tilt || 0) * .5, f = P.sun[1] + (o.sunY || 0);
+      st.sun = [((P.sun[0] - .5) * W * (o.mw || m) + W / 2) / W, (H / 2 + (st.cam0.tilt || 0) - (1 - f) * V0 / .5) / H]; }
+    st.plane(9000, (q, M) => paintSky(q, M.w, M.h, Object.assign({ horV: M.horizon / M.h, seed: o.seed || 3 }, P.sky, { sun: [P.sun[0], (P.sun[1] + (o.sunY || 0)) * (M.horizon / M.h)] })), { res: .5, margin: o.margin || 1.35, mw: o.mw });
+    st.plane(3200, (q, M) => { paintRange(q, M, { seed: (o.seed || 3) + 1, height: 1150, col: P.mtn2[0], haze: P.mtn2[1], lit: '#fff4e0', sunSide: P.dir[0] > 0 ? 1 : -1, lo: .25 }); }, { res: .5, margin: o.margin || 1.35, mw: o.mw });
+    st.plane(2200, (q, M) => { paintRange(q, M, { seed: (o.seed || 3) + 2, height: 560, col: P.mtn[0], haze: P.mtn[1], lit: '#fff4e0', sunSide: P.dir[0] > 0 ? 1 : -1, lo: .1, rough: .6 }); }, { res: .5, margin: o.margin || 1.35, mw: o.mw });
+  }
+  function haze(st, d, P, a, hgt = 40) {   // слой дымки у горизонта
+    st.plane(d, (q, M) => { const y = M.Y(0), h = hgt * M.k; const gr = q.createLinearGradient(0, y - h, 0, y + h * .3); gr.addColorStop(0, rgb(P.haze, 0)); gr.addColorStop(.7, rgb(P.haze, a)); gr.addColorStop(1, rgb(P.haze, a * .6)); q.fillStyle = gr; q.fillRect(0, y - h, M.w, h * 1.3); }, { res: .5 });
+  }
+  function lightRays(q, x, y, ang0, ang1, len, col, a, n = 9, seed = 1) {   // объёмные лучи сквозь кроны
+    const r = rng(seed); q.save(); q.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n; i++) { const a0 = lerp(ang0, ang1, r()), w = .015 + r() * .04, L = len * (.6 + r() * .5);
+      const gr = q.createLinearGradient(x, y, x + Math.cos(a0) * L, y + Math.sin(a0) * L); gr.addColorStop(0, rgb(col, a * (.4 + r() * .6))); gr.addColorStop(1, rgb(col, 0));
+      q.fillStyle = gr; q.beginPath(); q.moveTo(x, y); q.lineTo(x + Math.cos(a0 - w) * L, y + Math.sin(a0 - w) * L); q.lineTo(x + Math.cos(a0 + w) * L, y + Math.sin(a0 + w) * L); q.closePath(); q.fill(); }
+    q.restore();
+  }
+  // пылинки/пыльца в свету — детерминированные частицы
+  function motes(q, t, n, box, col, seed = 7, size = 3) {
+    const r = rng(seed); q.save(); q.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n; i++) { const x0 = r(), y0 = r(), sp = .3 + r(), ph = r() * 6.28, s = size * (.4 + r());
+      const x = box[0] + ((x0 + t * .012 * sp) % 1) * box[2] + Math.sin(t * .7 * sp + ph) * 14, y = box[1] + ((y0 - t * .008 * sp + 10) % 1) * box[3] + Math.cos(t * .5 + ph) * 10;
+      const tw = .5 + .5 * Math.sin(t * 2 * sp + ph); const gr = q.createRadialGradient(x, y, 0, x, y, s * 2.5); gr.addColorStop(0, rgb(col, .55 * tw)); gr.addColorStop(1, rgb(col, 0)); q.fillStyle = gr; q.fillRect(x - s * 3, y - s * 3, s * 6, s * 6); }
+    q.restore();
+  }
+  function dragonfly(q, x, y, s, t, a = 1) {
+    q.save(); q.translate(x, y); q.globalAlpha = a; const fl = Math.sin(t * 90) * .5 + .5;
+    q.fillStyle = `rgba(210,230,255,${.25 + fl * .25})`; for (const sx of [-1, 1]) for (const k of [0, 1]) { q.beginPath(); q.ellipse(sx * s * 1.1, -s * .1 + k * s * .4, s * 1.1, s * .22, sx * (.15 + k * .1) + fl * .2 * sx, 0, 7); q.fill(); }
+    q.fillStyle = '#1e4a5a'; q.fillRect(-s * .12, -s * .4, s * .24, s * 2.4); q.beginPath(); q.arc(0, -s * .5, s * .22, 0, 7); q.fill(); q.restore();
+  }
+
+  // ---------- персонажи ----------
+  const temaC = canvas(600, 1400), temaG = temaC.getContext('2d'); let temaKey = '';
+  function temaSprite(p) { const k = JSON.stringify(p); if (k !== temaKey) { temaKey = k; temaG.setTransform(1, 0, 0, 1, 0, 0); temaG.clearRect(0, 0, 600, 1400); drawTema(temaG, p); } return temaC; }
+  const FOOT = 1337;   // строка подошв в холсте Тёмы (600×1400 ≙ 0.72×1.68 м)
+  function tema(st, x, y, d, p, L, opt = {}) {   // x — центр, y — уровень подошв (м)
+    const [X, Y, s] = st.P(x, y, d), k = s * 1.68 / 1400, c = temaSprite(p);
+    const bx = X - 300 * k, by = Y - FOOT * k;
+    if (opt.contact !== false) contact(g, X, Y, 210 * k, 50 * k, .45);
+    litSprite(g, bx, by, 600 * k, 1400 * k, q => q.drawImage(c, bx, by, 600 * k, 1400 * k), L, opt.shadow ? Object.assign({ footY: Y }, opt.shadow) : null);
+  }
+  const TWA = [-4.8, -.4, 4.4, 4.7], TWC = [-2.0, -.2, 2.2, 2.0];
+  function trike(st, x, d, p, L, opt = {}) {
+    const [X, Y, s] = st.P(x, opt.y || 0, d), Wn = p.calf ? TWC : TWA, f = p.flip ? -1 : 1;
+    const bx = X + Math.min(Wn[0] * f, Wn[2] * f) * s, by = Y - Wn[3] * s, bw = (Wn[2] - Wn[0]) * s, bh = (Wn[3] - Wn[1]) * s;
+    if (opt.contact !== false) contact(g, X + .3 * f * s, Y + .05 * s, (p.calf ? 1.6 : 3.4) * s, (p.calf ? .35 : .7) * s, .4);
+    litSprite(g, bx, by, bw, bh, q => { q.save(); q.transform(f * s, 0, 0, -s, X, Y); drawTrike(q, p); q.restore(); }, L, opt.shadow ? Object.assign({ footY: Y }, opt.shadow) : null);
+    return { X, Y, s };
+  }
+  const L_ = (P, o = {}) => Object.assign({ dir: P.dir, rim: P.rim, rimK: .85, amb: P.amb, ambK: .14, bounce: P.bounce, bounceK: .28, shadow: '#1d2a44', shadowK: .26 }, o);
+  const TOM = 2 * Math.PI / 1.6, TV = .84 * TOM / Math.PI;
+
+  const SHOTS = {};
+  const cache = {};
+  const lazy = (name, build) => () => cache[name] || (cache[name] = build());
+
+  // ========== 1. утро на краю леса: Тёма сидит в папоротниках, пишет папе ==========
+  function morningPlace(st, o = {}) {
+    const P = TOD.morn;
+    skyPlane(st, P, { seed: 11, mw: o.mw });
+    st.plane(900, (q, M) => paintForest(q, M, { seed: 21, n: 160, hMin: 18, hMax: 34, C: P.far, under: P.far.dark, underH: 4, mix: [.4, .35, .1, .15], haze: P.haze, hazeK: .55 }), { res: .5, mw: o.mw });
+    haze(st, 700, P, .55, 30);
+    st.plane(260, (q, M) => paintForest(q, M, { seed: 22, n: 70, hMin: 20, hMax: 36, C: P.mid, under: P.mid.dark, underH: 5, mix: [.45, .25, .15, .15], haze: P.haze, hazeK: .32, gap: u => u > .3 && u < .62 }), { res: .75, mw: o.mw });
+    haze(st, 200, P, .45, 14);
+    for (const [d, sd, top] of [[150, 31, .5], [70, 32, .45], [36, 33, .4], [18, 34, .35], [9, 35, .3], [4.5, 36, .3]])
+      st.plane(d, (q, M) => paintMeadow(q, M, Object.assign({ seed: sd, top, flowers: d < 40 ? 900 : 300, depthPx: M.h - M.Y(0), haze: P.haze, hazeK: clamp(d / 300) * .6, wind: .3 }, P.grass)), { mw: o.mw, blur: d < 5 ? 1.2 : 0 });
+    // слева — опушка: высокие араукарии, сквозь кроны бьют лучи
+    st.plane(30, (q, M) => { paintForest(q, M, { seed: 42, n: 14, hMin: 26, hMax: 40, C: P.near, under: P.near.dark, underH: 3, mix: [.6, .2, .1, .1], x0: -.1, x1: .32, jit: 1 });
+      lightRays(q, M.X(-9), M.Y(24), .5, 1.15, M.h * .9, '#ffe2a0', .22, 14, 5); }, { mw: o.mw });
+    // кусты папоротника и саговники за героем
+    st.plane(5.5, (q, M) => { const r = rng(51); for (let i = 0; i < 14; i++) { const x = M.X(-3.5 + i * .55 + r() * .3), y = M.Y(0) + r() * 30; (i % 4 === 1 ? cycad : fernClump)(q, x, y, M.k * (.7 + r() * .5), P.plant, r); } }, { mw: o.mw, blur: 1.5 });
+  }
+  SHOTS.type = (() => {
+    const get = lazy('type', () => { const st = Stage({ x: 0, y: 1.25, z: 0, F: 1400, tilt: -60 }); morningPlace(st);
+      // за спиной — саговник и папоротники; спереди — размытые листья, скрывают ноги
+      st.plane(3.2, (q, M) => { const r = rng(62), P = TOD.morn; fernClump(q, M.sx(90), M.Y(0), M.k * .9, P.plant, r, 0, 12); fernClump(q, M.sx(930), M.Y(0), M.k * 1.0, P.plant, r, 0, 11); horsetail(q, M.sx(1040), M.Y(0), M.k * 1.2, P.plant, r); }, { blur: 2.5 });
+      st.plane(1.15, (q, M) => { const r = rng(61), P = TOD.morn, b = M.sy(2000), C = { trunk: '#3a2c1c', leaf: '#3a5a26', dark: '#1a2c12', lit: '#a8b860' };
+        fernClump(q, M.sx(140), b, M.k * .62, C, r, 0, 12); fernClump(q, M.sx(560), b + 40, M.k * .5, C, r, 0, 12); fernClump(q, M.sx(960), b, M.k * .66, C, r, 0, 12);
+        frond(q, M.sx(-60), M.sy(1500), -.35, M.k * .55, M.k * .02, C, r); }, { blur: 7 });
+      return st; });
+    return (u, d, t) => { const st = get(), P = TOD.morn;
+      st.draw(g, { z: u * .05, x: Math.sin(u * .4) * .02 }, [{ d: 1.6, fn: () => tema(st, .06, 0, 1.6, { view: 'front', eyes: 'dot', mouth: u > 3.2 ? 'tight' : 'line', phone: 1, dirt: 1 }, L_(P, { rimK: 1.1 })) }]);
+      motes(g, t, 60, [0, 200, W, 1300], '#ffe8b0', 3, 3);
+      return { sun: st.sun, rays: .9, bloom: .55, grade: 'warm' }; };
+  })();
+
+  // ========== 7. телефон выключен — Тёма уходит в луг ==========
+  SHOTS.off = (() => {
+    const get = lazy('off', () => { const st = Stage({ x: 0, y: 1.45, z: 0, F: 1400, tilt: -160 }); morningPlace(st); return st; });
+    return (u, d, t) => { const st = get(), P = TOD.morn; const k = ease((u - .9) / 3.4), dd = lerp(2.6, 7.5, k), x = lerp(.15, .9, k);
+      const view = u < .9 ? 'front' : 'back', pose = u < .9 ? 'stand' : 'walk';
+      st.draw(g, { z: u * .1 }, [{ d: dd, fn: () => tema(st, x, 0, dd, { view, pose, phase: t * 5, eyes: 'dot', mouth: 'tight' }, L_(P, { rimK: 1 }), { shadow: { squash: .22, skew: .9, k: .3, blur: 5 } }) }]);
+      motes(g, t, 50, [0, 200, W, 1300], '#ffe8b0', 4, 3);
+      return { sun: st.sun, rays: .9, bloom: .5, grade: 'warm' }; };
+  })();
+
+  // ========== 8–10. полдень, луг, стадо ==========
+  function meadowPlace(st, o = {}) {
+    const P = TOD.day;
+    skyPlane(st, P, { seed: 13, mw: o.mw });
+    st.plane(1000, (q, M) => paintForest(q, M, { seed: 71, n: 220, hMin: 18, hMax: 34, C: P.far, under: P.far.dark, underH: 5, mix: [.4, .3, .1, .2], haze: P.haze, hazeK: .5 }), { res: .5, mw: o.mw, blur: o.farBlur });
+    haze(st, 800, P, .5, 34);
+    st.plane(220, (q, M) => paintForest(q, M, { seed: 72, n: 120, hMin: 20, hMax: 38, C: P.mid, under: P.mid.dark, underH: 5, mix: [.4, .25, .2, .15], haze: P.haze, hazeK: .25, gap: u => u > .55 && u < .7 }), { res: .75, mw: o.mw, blur: o.farBlur });
+    haze(st, 180, P, .3, 10);
+    for (const [d, sd, top] of (o.bands || [[140, 81, .5], [80, 82, .5], [48, 83, .45], [30, 84, .4], [18, 85, .35], [10, 86, .3], [5, 87, .3]]))
+      st.plane(d, (q, M) => { paintMeadow(q, M, Object.assign({ seed: sd, top, flowers: d < 50 ? 1200 : 300, depthPx: M.h - M.Y(0), haze: P.haze, hazeK: clamp(d / 260) * .5, wind: .25 }, P.grass));
+        if (d < 60 && d > 6) { const r = rng(sd * 3); for (let i = 0; i < 5; i++) { const x = M.X(st.cam0.x + (r() - .5) * 1080 * (o.mw || 1.25) / M.k), y = M.Y(0) + 20 + r() * 60; (i % 2 ? horsetail : fernClump)(q, x, y, M.k * (.7 + r() * .6), P.plant, r); } } },
+        { mw: o.mw, blur: o.blurAt ? o.blurAt(d) : 0 });
+  }
+  const T8 = () => LN(8).start;
+  const HERD = [[-7, 30, 0], [-1, 37, 1], [-14, 34, 2], [5, 44, 0], [-20, 41, 1], [-9, 46, 2]], CALVES = [[-3.5, 31.5, 0], [-16.5, 36, 0], [2, 40, 0]];
+  function herd(st, t, P, list, opt = {}) {
+    const dt = t - T8() + (opt.off || 0);
+    HERD.forEach(([x, d, s], i) => { if (opt.skip && opt.skip.includes('a' + i)) return; list.push({ d, fn: () => {
+      const X = x + dt * TV; dustAt(st, X - 2.5, d + .5, t, i); trike(st, X, d, { ph: dt * TOM + i * 1.3, seed: s, blink: ((t + i) % 4) < .15 ? 1 : 0, head: Math.sin(t * .7 + i) * .12, tail: Math.sin(t * 1.3 + i) }, L_(P, { rimW: 4, blur: opt.blur ? opt.blur(d) : 0 }), { shadow: { squash: .12, skew: -1.2, k: .25, blur: 3 } }); } }); });
+    CALVES.forEach(([x, d], i) => { if (opt.skip && opt.skip.includes('c' + i)) return; list.push({ d, fn: () => {
+      trike(st, x + dt * TV, d, { calf: 1, ph: dt * TOM * 1.25 + i, blink: ((t * 1.3 + i) % 3) < .12 ? 1 : 0, head: Math.sin(t * 1.3 + i) * .18 }, L_(P, { rimW: 3, blur: opt.blur ? opt.blur(d) : 0 }), { shadow: { squash: .12, skew: -1.2, k: .25, blur: 3 } }); } }); });
+  }
+  function dustAt(st, x, d, t, seed) {   // пыль из-под ног
+    const r = rng(seed * 13 + 1); g.save();
+    for (let i = 0; i < 7; i++) { const age = ((t * .5 + r()) % 1), px = x - age * 3 - r() * 2, py = .3 + age * 1.6 + r() * .4; const [X, Y, s] = st.P(px, py, d); const rr = s * (.8 + age * 1.6);
+      const gr = g.createRadialGradient(X, Y, 0, X, Y, rr); gr.addColorStop(0, `rgba(222,200,150,${.22 * (1 - age)})`); gr.addColorStop(1, 'rgba(222,200,150,0)'); g.fillStyle = gr; g.fillRect(X - rr, Y - rr, rr * 2, rr * 2); }
+    g.restore();
+  }
+  SHOTS.herd = (() => {
+    const get = lazy('herd', () => { const st = Stage({ x: -2, y: 1.7, z: 0, F: 1400, tilt: -250 }); meadowPlace(st);
+      // передний план: папоротник, за которым прячется Тёма
+      st.plane(1.6, (q, M) => { const r = rng(91), P = TOD.day; const b = Math.min(M.Y(0), M.sy(1990)); fernClump(q, M.sx(330), b, M.k * .6, P.plant, r, 0, 12); fernClump(q, M.sx(620), b + 20, M.k * .5, P.plant, r, 0, 10); cycad(q, M.sx(980), b, M.k * .55, P.plant, r); }, { blur: 3 });
+      return st; });
+    return (u, d, t) => { const st = get(), P = TOD.day, list = [];
+      herd(st, t, P, list, { blur: dd => dd > 40 ? 1 : 0 });
+      list.push({ d: 2.2, fn: () => tema(st, -1.55, -.5, 2.2, { view: 'back' }, L_(P, { rimK: .9 })) });
+      const sx = Math.sin(t * 37) * .004, sy = Math.sin(t * 29 + 1) * .004;
+      st.draw(g, { z: u * .12, x: -2 + sx, y: 1.7 + sy }, list);
+      motes(g, t, 30, [0, 500, W, 900], '#fff4c8', 9, 2.5);
+      dragonfly(g, 760 + Math.sin(t * .9) * 120, 980 + Math.sin(t * 2.1) * 40, 9, t, .9);
+      return { sun: st.sun, rays: .35, bloom: .45, grade: 'day' }; };
+  })();
+  // 9. детёныш крупно: камера едет рядом (параллакс), сзади — ноги матери
+  SHOTS.calves = (() => {
+    const t0 = () => LN(9).start - .12, cx0 = () => CALVES[0][0] + (t0() - T8()) * TV;
+    const get = lazy('calves', () => { const st = Stage({ x: cx0() + .4, y: 1.0, z: 0, F: 1400, tilt: 150 });
+      meadowPlace(st, { mw: 2.4, farBlur: 3, bands: [[140, 81, .5], [60, 83, .45], [26, 84, .4], [14, 85, .35], [8, 86, .3]], blurAt: d => d > 7 ? 2.5 + (d > 30 ? 2 : 0) : 0 });
+      return st; });
+    return (u, d, t) => { const st = get(), P = TOD.day, dt = t - T8(), cx = CALVES[0][0] + dt * TV;
+      const list = [];
+      list.push({ d: 10, fn: () => trike(st, cx + 2.2, 10, { ph: dt * TOM + 2, seed: 1, head: -.1 + Math.sin(t * .7) * .08, tail: Math.sin(t * 1.3) }, L_(P, { rimW: 5, blur: 2 }), { shadow: { squash: .12, skew: -1.2, k: .2, blur: 4 } }) });
+      list.push({ d: 24, fn: () => trike(st, cx - 6 + dt * .0, 24, { ph: dt * TOM + 4, seed: 2 }, L_(P, { rimW: 3, blur: 3 })) });
+      list.push({ d: 5.6, fn: () => trike(st, cx, 5.6, { calf: 1, ph: dt * TOM * 1.25, blink: ((t * 1.3) % 3) < .12 ? 1 : 0, head: Math.sin(t * 1.3) * .18 }, L_(P, { rimW: 7 }), { shadow: { squash: .1, skew: -1.4, k: .3, blur: 6 } }) });
+      st.draw(g, { x: cx + .4 + Math.sin(t * 1.9) * .015, y: 1.0 + Math.abs(Math.sin(t * 3.9)) * .01, z: u * .08 }, list);
+      motes(g, t, 26, [0, 400, W, 1000], '#fff4c8', 12, 3);
+      return { sun: st.sun, rays: .25, bloom: .4, grade: 'day' }; };
+  })();
+  // 10. взрослый поднимает голову и фыркает в сторону Тёмы
+  SHOTS.guard = (() => {
+    const get = lazy('guard', () => { const st = Stage({ x: 0, y: 1.25, z: 0, F: 1400, tilt: 40 }); meadowPlace(st, { blurAt: d => d > 30 ? 1.5 : 0 });
+      st.plane(1.5, (q, M) => { const r = rng(93), P = TOD.day; const b = Math.min(M.Y(0), M.sy(1990)); fernClump(q, M.sx(120), b, M.k * .55, P.plant, r, 0, 12); horsetail(q, M.sx(1000), b, M.k * .6, P.plant, r); }, { blur: 4 });
+      return st; });
+    return (u, d, t) => { const st = get(), P = TOD.day;
+      const tu = LN(10).start + .4, tw = wordT(10, 'бьют'), up = ease((t - tu) / .8), sn = t > tw ? Math.exp(-(t - tw) * 2.5) : 0;
+      const list = []; herd(st, t, P, list, { off: 6, skip: ['a0', 'a1', 'c0'], blur: dd => dd > 30 ? 1.2 : 0 });
+      let head = null;
+      list.push({ d: 13, fn: () => { head = trike(st, 2.6, 13, { walk: 0, ph: 0, seed: 0, head: lerp(-.5, .6, up) + sn * .1, jaw: sn * .6, snort: sn, flip: 1, look: -1, blink: 0, tail: Math.sin(t * 2) * .5 }, L_(P, { rimW: 6 }), { shadow: { squash: .12, skew: -1.2, k: .3, blur: 4 } });
+        // пар и пыль из ноздрей
+        if (sn > .02) { const hx = 2.6 - 4.1, hy = 1.6 + lerp(-.5, .6, up) * 1.1; for (let i = 0; i < 8; i++) { const a = (t - tw) * (1 + i * .15), [X, Y, s] = st.P(hx - a * (1 + i * .2), hy - .2 + i * .05 + a * .2, 13);
+          const rr = s * (.2 + a * .9); const gr = g.createRadialGradient(X, Y, 0, X, Y, rr); gr.addColorStop(0, `rgba(235,225,200,${.35 * sn})`); gr.addColorStop(1, 'rgba(235,225,200,0)'); g.fillStyle = gr; g.fillRect(X - rr, Y - rr, rr * 2, rr * 2); } } } });
+      list.push({ d: 2.1, fn: () => tema(st, -.95, -.55, 2.1, { view: 'back' }, L_(P, { rimK: .9 })) });
+      const sh = sn * .03; st.draw(g, { x: Math.sin(t * 37) * sh, y: 1.25 + Math.sin(t * 29 + 1) * sh, z: u * .25 }, list);
+      motes(g, t, 26, [0, 400, W, 1000], '#fff4c8', 14, 2.5);
+      return { sun: st.sun, rays: .3, bloom: .45, grade: 'day' }; };
+  })();
+
+  // ========== 11–13. река и мокрый песок ==========
+  // кадр через реку: стадо пьёт у дальнего берега (d≈40), Тёма — на ближнем песке
+  const FB = 27;   // глубина кромки дальнего берега
+  const shoreY = X => 1288 + 34 * Math.sin(X * .0042 + 1.1) + 14 * Math.sin(X * .013 + 2) - (X - 540) * .05;   // ближняя кромка воды на экране (камера cam0)
+  function riverPlace(st, P, o = {}) {
+    skyPlane(st, P, { seed: o.seed || 17, sunY: o.sunY });
+    st.plane(480, (q, M) => paintForest(q, M, { seed: 100, n: 200, hMin: 18, hMax: 32, C: P.far, under: P.far.dark, underH: 5, mix: [.4, .3, .1, .2], haze: P.haze, hazeK: .45 }), { res: .5 });
+    haze(st, 400, P, .35, 20);
+    const bank = (q, M) => { paintForest(q, M, { seed: 101, n: 60, hMin: 14, hMax: 30, C: P.mid, under: P.mid.dark, underH: 5, mix: [.35, .25, .25, .15], haze: P.haze, hazeK: .2, y0: 0 });
+      paintMeadow(q, M, Object.assign({ seed: 102, top: .5, y0: 0, depthPx: 60 * M.res, flowers: 200, haze: P.haze, hazeK: .15 }, P.grass));
+      // глинистый склон к воде
+      const y0 = M.Y(0) + 10, y1 = M.Y(-.35); const gr = q.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, rgb(o.mud || '#8a7050')); gr.addColorStop(1, rgb(o.mud2 || '#5a4632'));
+      q.fillStyle = gr; q.beginPath(); q.moveTo(0, y1); for (let x = 0; x <= M.w; x += 20) q.lineTo(x, y0 + Math.sin(x * .02) * 3); q.lineTo(M.w, y1); q.closePath(); q.fill(); };
+    st.plane(FB + .5, bank);
+    // вода: отражения неба и берега, рябь, солнечная дорожка
+    st.plane(FB, (q, M) => {
+      const yb = M.Y(-.3), bot = M.sy(1400);
+      const wg = q.createLinearGradient(0, yb, 0, bot); wg.addColorStop(0, rgb(mix(P.sky.hor, P.sky.mid, .5))); wg.addColorStop(.35, rgb(mix(P.sky.mid, o.deep || '#3a6a78', .5))); wg.addColorStop(1, rgb(mix(P.sky.zen, o.deep || '#1c3c48', .6)));
+      q.fillStyle = wg; q.fillRect(0, yb, M.w, M.h - yb);
+      const rc = canvas(M.w, M.h), rq = rc.getContext('2d'); bank(rq, M);
+      q.save(); q.globalAlpha = .6; q.filter = 'blur(2px)';
+      for (let y = 0; y < 520 * M.res; y += 3) { const dx = Math.sin(y * .11) * 5 * (1 + y / 160); q.drawImage(rc, 0, yb - y - 3, M.w, 3, dx, yb + y * 1.04, M.w, 3.3); }
+      q.restore();
+      const r = rng(103); q.save(); q.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 1100; i++) { const y = yb + Math.pow(r(), 1.4) * (bot - yb + 300), f = (y - yb) / 300, w = (6 + r() * 50) * (1 + f), x = r() * M.w; q.strokeStyle = rgb(P.sky.cloudLit, .04 + r() * .1); q.lineWidth = 1 + f; q.beginPath(); q.moveTo(x, y); q.lineTo(x + w, y); q.stroke(); }
+      if (o.sunPath) { const sx = M.sx(st.sun[0] * W); for (let i = 0; i < 260; i++) { const y = yb + Math.pow(r(), 1.2) * (bot - yb), f = (y - yb) / 400, x = sx + (r() - .5) * (40 + f * 300), w = (10 + r() * 60) * (1 + f);
+        q.strokeStyle = rgb(P.sky.sunCol, .15 + r() * .35); q.lineWidth = 1.5 + f * 2; q.beginPath(); q.moveTo(x - w / 2, y); q.lineTo(x + w / 2, y); q.stroke(); } }
+      q.restore();
+      // тёмная полоса у дальнего берега (тень от склона)
+      const sg = q.createLinearGradient(0, yb, 0, yb + 30 * M.res); sg.addColorStop(0, 'rgba(20,30,20,.45)'); sg.addColorStop(1, 'rgba(20,30,20,0)'); q.fillStyle = sg; q.fillRect(0, yb, M.w, 30 * M.res);
+    });
+    // ближний песчаный берег
+    st.plane(3.6, (q, M) => {
+      const N = noise2(7), edge = []; for (let X = -200; X <= W + 200; X += 8) edge.push([M.sx(X), M.sy(shoreY(X))]);
+      q.beginPath(); q.moveTo(edge[0][0], M.h); for (const [x, y] of edge) q.lineTo(x, y); q.lineTo(edge[edge.length - 1][0], M.h); q.closePath();
+      const e0 = M.sy(1240); const sg = q.createLinearGradient(0, e0, 0, M.h); sg.addColorStop(0, rgb(o.wet || '#8a7354')); sg.addColorStop(.12, rgb(o.sandFar || '#b89a6c')); sg.addColorStop(1, rgb(o.sand || '#d6bc8a')); q.fillStyle = sg; q.fill();
+      q.save(); q.clip();
+      const r = rng(111);
+      for (let i = 0; i < 9000; i++) { const x = r() * M.w, y = e0 + Math.pow(r(), .8) * (M.h - e0), sz = 1 + (y - e0) / 220; q.fillStyle = rgb(r() < .5 ? '#f4e6c6' : '#8a7050', .2 + r() * .3); q.fillRect(x, y, sz * (1 + r() * 2), sz * .7); }
+      q.strokeStyle = 'rgba(110,86,54,.22)'; for (let i = 0; i < 60; i++) { const y = e0 + 40 + Math.pow(r(), .9) * (M.h - e0), sz = 1 + (y - e0) / 200; q.lineWidth = sz * 2; q.beginPath(); const x0 = r() * M.w; q.moveTo(x0, y); for (let k = 1; k < 9; k++) q.lineTo(x0 + k * 26 * sz, y + Math.sin(k * 1.4 + i) * 3 * sz); q.stroke(); }
+      for (let i = 0; i < 26; i++) { const x = r() * M.w, y = e0 + 60 + r() * (M.h - e0), sz = (6 + r() * 16) * (1 + (y - e0) / 300); q.fillStyle = ['#6f6656', '#8c8472', '#5a5040'][i % 3]; q.beginPath(); q.ellipse(x, y, sz, sz * .55, 0, Math.PI, 0); q.fill(); q.fillStyle = 'rgba(255,240,210,.35)'; q.beginPath(); q.ellipse(x - sz * .2, y - sz * .3, sz * .45, sz * .15, 0, 0, 7); q.fill(); }
+      // влажная полоса и пена у кромки
+      q.lineJoin = 'round'; for (const [w, a, c] of [[70, .45, o.wet || '#7a6448'], [18, .35, P.sky.mid], [4, .6, '#fffaf0']]) { q.strokeStyle = rgb(c, a); q.lineWidth = w; q.beginPath(); edge.forEach(([x, y], i) => i ? q.lineTo(x, y + w * .3) : q.moveTo(x, y + w * .3)); q.stroke(); }
+      q.restore();
+    });
+  }
+  // отражение: объект, перевёрнутый относительно линии земли, в области воды
+  function waterClip(st) { const [, Yf] = st.P(0, -.3, FB), z = st.cam.zoom || 1, dz = (st.cam0.z - (st.cam.z || 0));
+    g.beginPath(); g.moveTo(-50, Yf); g.lineTo(W + 50, Yf); for (let X = W + 50; X >= -50; X -= 20) { const [, Y] = st.P(st.cam0.x + (X - W / 2) / (st.cam0.F / 3.6), 0, 3.6); g.lineTo(X, shoreY(X) + (Y - (H / 2 + st.cam0.tilt + st.cam0.y * st.cam0.F / 3.6))); } g.closePath(); }
+  function reflect(st, yLine, drawFn, a = .4) {
+    g.save(); waterClip(st); g.clip(); g.translate(0, yLine * 2); g.scale(1, -1); g.globalAlpha = a; drawFn(); g.restore();
+  }
+  function ripples(st, x, d, t) {
+    for (let i = 0; i < 3; i++) { const a = ((t * .6 + i / 3) % 1); const [X, Y, s] = st.P(x, 0, d); g.strokeStyle = `rgba(255,250,230,${.35 * (1 - a)})`; g.lineWidth = 2; g.beginPath(); g.ellipse(X, Y, s * (.1 + a * .6), s * (.1 + a * .6) * .18, 0, 0, 7); g.stroke(); }
+  }
+  function sparkles(t, n, box, seed) {   // солнечные блики на воде
+    const r = rng(seed); g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n; i++) { const x = box[0] + r() * box[2], y = box[1] + Math.pow(r(), 1.5) * box[3], ph = r() * 6.28, sp = 2 + r() * 4; const k = Math.max(0, Math.sin(t * sp + ph)); if (k < .6) continue;
+      const s = (2 + r() * 4) * (1 + (y - box[1]) / 400) * (k - .6) * 2.5; g.fillStyle = `rgba(255,248,220,${(k - .6) * 2})`; g.fillRect(x - s * 2, y - .7, s * 4, 1.4); g.fillRect(x - .7, y - s * .6, 1.4, s * 1.2); }
+    g.restore();
+  }
+  const DRINK = [[-6.5, FB - .8, 0], [-.6, FB - 1.4, 1], [5, FB - .6, 2], [10.5, FB - 1.1, 0]];
+  function herdDrinking(st, t, P, list, L) {
+    DRINK.forEach(([x, dd, s], i) => list.push({ d: dd, fn: () => { const sip = Math.sin(t * 1.7 + i) * .08, p = { walk: 0, ph: 0, seed: s, head: -1 + sip, blink: 0, flip: i % 2, tail: Math.sin(t + i) * .4 };
+      const [, Y] = st.P(x, -.2, dd); reflect(st, Y, () => trike(st, x, dd, p, null, { contact: false, y: -.2 }), .45);
+      trike(st, x, dd, p, L, { y: -.2 }); } }));
+    list.push({ d: FB - 1.8, fn: () => { const p = { calf: 1, walk: 0, ph: 0, head: -1 + Math.sin(t * 2.3) * .1, flip: 1 }; const [, Y] = st.P(2.2, -.15, FB - 1.8); reflect(st, Y, () => trike(st, 2.2, FB - 1.8, p, null, { contact: false, y: -.15 }), .45); trike(st, 2.2, FB - 1.8, p, L, { y: -.15 }); } });
+  }
+  SHOTS.river = (() => {
+    const get = lazy('river', () => { const st = Stage({ x: 0, y: 1.15, z: 0, F: 1400, tilt: -150 }); riverPlace(st, TOD.eve);
+      st.plane(1.2, (q, M) => { const r = rng(121), P = TOD.eve, b = M.sy(2010); fernClump(q, M.sx(1060), b, M.k * .55, P.plant, r, 0, 11); fernClump(q, M.sx(20), b + 30, M.k * .4, P.plant, r, 0, 9); }, { blur: 6 });
+      return st; });
+    return (u, d, t) => { const st = get(), P = TOD.eve, list = [];
+      herdDrinking(st, t, P, list, L_(P, { rimW: 3 }));
+      const tx = -.34, td = 2.4;
+      list.push({ d: td, fn: () => { tema(st, tx, 0, td, { pose: 'crouch', eyes: 'shut', mouth: 'o', dirt: 1 }, L_(P, { rimK: 1 })); ripples(st, tx, td - .3, t); } });
+      st.draw(g, { z: u * .12, x: u * .02 }, list);
+      sparkles(t, 160, [0, 830, W, 420], 21);
+      dragonfly(g, 760 + Math.sin(t * 1.1) * 160, 1000 + Math.sin(t * 2.7) * 30, 8, t, .85);
+      return { sun: st.sun, rays: .25, bloom: .45, grade: 'eve' }; };
+  })();
+
+  // ---------- мокрый песок сверху: общая текстура для «sand» и «print» ----------
+  const PPM = 220;   // пикселей на метр
+  const SANDW = 8, SANDL = 16;   // x ∈ [−4, 4], z ∈ [0, 16]
+  const WATERX = -1.7;   // x < WATERX — вода
+  const SHOE = []; for (let i = 0; i < 9; i++) SHOE.push([.55 + (i % 2 ? .16 : -.16), 2.2 + i * .78]);
+  const PR = SHOE[3];   // «тот самый» отпечаток
+  const sandTex = (() => { let C = null; return () => C || (C = paintSand()); })();
+  function paintSand() {
+    const w = SANDW * PPM, h = SANDL * PPM, c = canvas(w, h), q = c.getContext('2d'), r = rng(201), N = noise2(202);
+    const X = x => (x + SANDW / 2) * PPM, Y = z => h - z * PPM;   // z растёт вверх по текстуре
+    // песок: тёплый, темнее к воде
+    const gr = q.createLinearGradient(X(WATERX), 0, X(SANDW / 2), 0); gr.addColorStop(0, '#8a7252'); gr.addColorStop(.12, '#a98d66'); gr.addColorStop(.35, '#c9ad80'); gr.addColorStop(1, '#dcc496');
+    q.fillStyle = gr; q.fillRect(0, 0, w, h);
+    const im = q.getImageData(0, 0, w, h), D = im.data;
+    for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const i = (y * w + x) * 4, n = N.fbm(x / 90, y / 90, 4) - .5, gn = (r() - .5) * 26; D[i] += n * 40 + gn; D[i + 1] += n * 34 + gn; D[i + 2] += n * 24 + gn * .8; }
+    q.putImageData(im, 0, 0);
+    // знаки ряби — короткие мягкие гребешки параллельно кромке воды
+    for (let k = 0; k < 2600; k++) { const xm = WATERX + .2 + Math.pow(r(), .7) * 5.4, x0 = X(xm), y0 = r() * h, L = 30 + r() * 70, a = .08 + .14 * (1 - (xm - WATERX) / 6);
+      q.strokeStyle = `rgba(92,70,44,${a})`; q.lineWidth = 3; q.beginPath(); q.moveTo(x0, y0); q.quadraticCurveTo(x0 + 6, y0 + L / 2, x0, y0 + L); q.stroke();
+      q.strokeStyle = `rgba(255,240,210,${a * .9})`; q.lineWidth = 2; q.beginPath(); q.moveTo(x0 + 4, y0); q.quadraticCurveTo(x0 + 10, y0 + L / 2, x0 + 4, y0 + L); q.stroke(); }
+    // камешки, ракушки, обломки листьев
+    for (let i = 0; i < 260; i++) { const x = X(WATERX + .1 + r() * 5.6), y = r() * h, s = 3 + r() * 10; q.fillStyle = ['#6f6656', '#8c8472', '#b8ae98', '#5a5040'][Math.floor(r() * 4)]; q.beginPath(); q.ellipse(x, y, s, s * .7, r() * 3, 0, 7); q.fill(); q.fillStyle = 'rgba(255,245,225,.45)'; q.beginPath(); q.ellipse(x - s * .25, y - s * .25, s * .4, s * .25, 0, 0, 7); q.fill(); q.fillStyle = 'rgba(40,30,20,.3)'; q.beginPath(); q.ellipse(x + s * .2, y + s * .5, s * .9, s * .3, 0, 0, 7); q.fill(); }
+    for (let i = 0; i < 40; i++) { const x = X(WATERX + .5 + r() * 5), y = r() * h; frond(q, x, y, r() * 6.28, 50 + r() * 60, 3, { leaf: '#6a6a3a', dark: '#4a4628', lit: '#9a9454' }, r); }
+    // следы трицератопсов: цепочки к воде (трёхпалые, с водой внутри)
+    const tPrint = (x, z, a, s) => { const cx = X(x), cy = Y(z); q.save(); q.translate(cx, cy); q.rotate(a); q.scale(s, s);
+      const sh = () => { q.beginPath(); q.ellipse(0, 10, 70, 58, 0, 0, 7); for (let i = 0; i < 3; i++) { const b = -.7 + i * .7; q.moveTo(Math.sin(b) * 78 + 20, -Math.cos(b) * 70); q.ellipse(Math.sin(b) * 78, -Math.cos(b) * 70, 20, 26, b, 0, 7); } };
+      sh(); q.fillStyle = 'rgba(70,52,34,.75)'; q.fill();
+      q.save(); sh(); q.clip(); q.fillStyle = 'rgba(150,175,190,.55)'; q.beginPath(); q.ellipse(6, 18, 56, 44, 0, 0, 7); q.fill(); q.fillStyle = 'rgba(255,255,255,.35)'; q.beginPath(); q.ellipse(-14, 4, 26, 10, -.3, 0, 7); q.fill(); q.restore();
+      q.strokeStyle = 'rgba(255,238,205,.5)'; q.lineWidth = 7; q.beginPath(); q.ellipse(0, 10, 76, 64, 0, 3.5, 6.1); q.stroke();
+      q.strokeStyle = 'rgba(60,44,28,.5)'; q.lineWidth = 6; q.beginPath(); q.ellipse(0, 10, 76, 64, 0, .3, 2.9); q.stroke(); q.restore(); };
+    for (let k = 0; k < 5; k++) for (let i = 0; i < 14; i++) { const z = .6 + k * 3.4 + i * .85 + (k % 2) * .4, x = WATERX + .6 + (i % 2 ? .5 : 0) + Math.sin(i * .5 + k) * .25 + (k === 2 ? 2.2 : 0); if (Math.hypot(x - PR[0], z - PR[1]) < 1.3) continue; tPrint(x, z, (r() - .5) * .3 - .2, 1.05 + (k % 2) * .15); }
+    // цепочка кроссовок «ёлочкой» — вдоль берега
+    for (const [x, z] of SHOE) shoePrint(q, X(x), Y(z), (x > .55 ? .06 : -.06), 1);
+    // вода: прозрачная кромка, пена, глубина
+    const wx = X(WATERX), wg = q.createLinearGradient(wx + 40, 0, 0, 0); wg.addColorStop(0, 'rgba(120,150,150,0)'); wg.addColorStop(.12, 'rgba(110,145,150,.55)'); wg.addColorStop(.5, 'rgba(60,100,112,.9)'); wg.addColorStop(1, 'rgba(36,70,86,1)');
+    q.fillStyle = wg; q.beginPath(); q.moveTo(0, 0); for (let y = 0; y <= h; y += 20) q.lineTo(wx + 40 + Math.sin(y * .013) * 22 + Math.sin(y * .041) * 8, y); q.lineTo(0, h); q.closePath(); q.fill();
+    return { c, X, Y, w, h };
+  }
+  function shoePrint(q, cx, cy, rot, s, fresh = 1) {   // отпечаток подошвы 42-го: протектор «ёлочкой», влажный край
+    q.save(); q.translate(cx, cy); q.rotate(rot); q.scale(s * PPM * .29 / 600, s * PPM * .29 / 600);
+    const sole = new Path2D(); sole.moveTo(0, -300); sole.bezierCurveTo(95, -300, 110, -120, 92, 0); sole.bezierCurveTo(80, 90, 60, 130, 62, 200); sole.bezierCurveTo(64, 290, -64, 300, -66, 200); sole.bezierCurveTo(-68, 120, -98, 40, -96, -60); sole.bezierCurveTo(-94, -240, -70, -300, 0, -300);
+    q.save(); q.filter = 'blur(6px)'; q.fillStyle = 'rgba(40,28,16,.5)'; q.translate(14, 18); q.fill(sole); q.restore(); q.fillStyle = 'rgba(62,46,28,.85)'; q.fill(sole);
+    q.save(); q.clip(sole);
+    q.fillStyle = 'rgba(140,170,185,.35)'; q.fillRect(-120, -320, 240, 640);
+    q.strokeStyle = 'rgba(214,196,160,.75)'; q.lineWidth = 11; for (let y = -290; y < 300; y += 28) { q.beginPath(); q.moveTo(-110, y + 20); q.lineTo(0, y); q.lineTo(110, y + 20); q.stroke(); }
+    q.strokeStyle = 'rgba(70,52,34,.5)'; q.lineWidth = 4; for (let y = -280; y < 300; y += 28) { q.beginPath(); q.moveTo(-110, y + 28); q.lineTo(0, y + 8); q.lineTo(110, y + 28); q.stroke(); }
+    q.fillStyle = 'rgba(66,50,32,.55)'; q.beginPath(); q.ellipse(0, 210, 46, 60, 0, 0, 7); q.fill();
+    const sh = q.createLinearGradient(-100, 0, 100, 0); sh.addColorStop(0, 'rgba(30,20,10,.45)'); sh.addColorStop(.3, 'rgba(0,0,0,0)'); q.fillStyle = sh; q.fillRect(-120, -320, 240, 640);
+    q.restore();
+    q.strokeStyle = 'rgba(255,244,220,.6)'; q.lineWidth = 9; q.save(); q.clip(new Path2D('M0 -400 L400 -400 L400 400 L0 400 Z')); q.stroke(sole); q.restore();
+    q.strokeStyle = 'rgba(90,70,46,.6)'; q.lineWidth = 6; q.stroke(sole);
+    q.restore();
+  }
+  // мод-7: перспективная земля из текстуры (строка экрана → глубина)
+  let MIPS = null;
+  function mips() { if (MIPS) return MIPS; const T = sandTex(); MIPS = [T.c]; let c = T.c; for (let i = 0; i < 4; i++) { const n = canvas(c.width / 2, c.height / 2), q = n.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, n.width, n.height); MIPS.push(n); c = n; } return MIPS; }
+  function ground7(cam, yTop) {
+    const T = sandTex(), M = mips(); const yh = H / 2 + cam.tilt;
+    for (let Y = Math.max(yTop, Math.ceil(yh + 2)); Y < H; Y += 2) {
+      const z = cam.y * cam.F / (Y + 1 - yh) + cam.z; if (z > SANDL - .2 || z < 0) continue;
+      const mpp = z / cam.F, half = W / 2 * mpp;   // метров на пиксель экрана
+      const tpp = mpp * PPM; let lv = 0; while (lv < M.length - 1 && tpp > 2 ** (lv + 1)) lv++;
+      const c = M[lv], f = c.width / T.w;
+      g.drawImage(c, T.X(cam.x - half) * f, T.Y(z) * f, (2 * half * PPM) * f, Math.max(1, f * 2), 0, Y, W, 2);
+    }
+  }
+  // 12. мокрый песок: низкая камера скользит вдоль цепочки — и находит чужой след
+  SHOTS.sand = (() => {
+    const get = lazy('sand', () => { const st = Stage({ x: 0, y: .6, z: 0, F: 1400, tilt: -330 }); const P = TOD.eve;
+      skyPlane(st, P, { seed: 19 });
+      st.plane(480, (q, M) => paintForest(q, M, { seed: 131, n: 200, hMin: 18, hMax: 32, C: P.far, under: P.far.dark, underH: 5, mix: [.4, .3, .1, .2], haze: P.haze, hazeK: .5 }), { res: .5 });
+      st.plane(60, (q, M) => { const yb = M.Y(0), r = rng(133);   // река слева и дальний берег
+        paintForest(q, M, { seed: 132, n: 50, hMin: 14, hMax: 30, C: P.mid, under: P.mid.dark, underH: 5, haze: P.haze, hazeK: .3, x0: -.1, x1: .55 });
+        const wg = q.createLinearGradient(0, yb, 0, yb + 200); wg.addColorStop(0, rgb(mix(P.sky.hor, P.sky.mid, .3))); wg.addColorStop(1, '#4a7a86'); q.fillStyle = wg; q.fillRect(0, yb, M.w * .52, 400);
+        q.fillStyle = rgb('#cdb48a'); q.beginPath(); q.moveTo(M.w * .45, yb); q.lineTo(M.w, yb - 4); q.lineTo(M.w, yb + 400); q.lineTo(M.w * .45, yb + 400); q.fill();
+        paintForest(q, M, { seed: 134, n: 40, hMin: 10, hMax: 26, C: P.near, under: P.near.dark, underH: 4, haze: P.haze, hazeK: .15, x0: .62, x1: 1.1 }); });
+      return st; });
+    return (u, d, t) => { const st = get(), k = ease(u / d * 1.05), z0 = lerp(-1.6, PR[1] - 1.45, k), x = lerp(-.5, PR[0] - .05, k);
+      const cam = { x, y: .6 - k * .12, z: 0, F: 1400, tilt: -330 + k * 60 };
+      st.draw(g, { x: 0, y: .6, tilt: cam.tilt, z: 0 });
+      const camG = { x, y: cam.y, z: z0, F: 1400, tilt: cam.tilt };
+      ground7(camG, 0);
+      // набегающая волна у кромки — живая
+      lapping(camG, t);
+      sparkles(t, 90, [0, H / 2 + cam.tilt, W * .45, 200], 31);
+      return { sun: st.sun, rays: .2, bloom: .45, grade: 'eve', dof: [.55, .25] }; };
+  })();
+  function lapping(cam, t) {   // пена прибоя у кромки воды (мод-7)
+    const yh = H / 2 + cam.tilt; g.save(); g.globalCompositeOperation = 'lighter';
+    for (let Y = Math.ceil(yh + 4); Y < H; Y += 3) { const z = cam.y * cam.F / (Y - yh) + cam.z; if (z < 0 || z > SANDL) continue; const s = cam.F / (z - cam.z);
+      const wx = WATERX + .18 + Math.sin(z * 2.2 + t * 1.6) * .05 + Math.max(0, Math.sin(t * 1.1 + z * .3)) * .12; const X = W / 2 + (wx - cam.x) * s;
+      g.fillStyle = `rgba(255,252,240,${.25 + .2 * Math.sin(z * 5 + t * 3)})`; g.fillRect(X - s * .03, Y, s * .06, 3); }
+    g.restore();
+  }
+  // 13. крупно сверху: отпечаток кроссовка рядом с кроссовками Тёмы
+  SHOTS.print = (() => {
+    return (u, d, t) => { const T = sandTex(); const z = 1.18 - u * .03;   // масштаб: экран = z м по ширине… (вид сверху)
+      const ppm = W / (.82 - u * .03), cx = T.X(PR[0] - .045), cy = T.Y(PR[1] - .2);
+      g.save(); g.translate(W / 2, H / 2); g.rotate(-Math.PI / 2 * 0); g.scale(ppm / PPM, ppm / PPM); g.translate(-cx, -cy);
+      g.drawImage(T.c, 0, 0);
+      g.restore();
+      // кроссовки Тёмы — сверху
+      const fx = W / 2 - .12 * ppm, fy = H / 2 + .46 * ppm;
+      feetTop(fx, fy, ppm, t);
+      // свет: блики влажного песка
+      sparkles(t, 50, [0, 0, W, H], 41);
+      return { sun: [.95, -.1], rays: 0, bloom: .35, grade: 'eve' }; };
+  })();
+  function feetTop(x, y, ppm, t) {
+    const s = ppm / 1000;
+    for (const sd of [-1, 1]) { g.save(); g.translate(x + sd * 70 * s, y + 20 * s); g.rotate(sd * .07);
+      // тень
+      g.save(); g.filter = `blur(${10 * s}px)`; g.fillStyle = 'rgba(30,20,10,.45)'; g.beginPath(); g.ellipse(14 * s, 16 * s, 58 * s, 150 * s, 0, 0, 7); g.fill(); g.restore();
+      g.beginPath(); g.ellipse(0, 0, 52 * s, 145 * s, 0, 0, 7); g.fillStyle = '#ece6da'; g.fill(); g.lineWidth = 9 * s; g.strokeStyle = '#15110c'; g.stroke();
+      g.beginPath(); g.ellipse(0, -38 * s, 40 * s, 92 * s, 0, 0, 7); const sg = g.createLinearGradient(-40 * s, 0, 40 * s, 0); sg.addColorStop(0, '#e2593c'); sg.addColorStop(1, '#a8372a'); g.fillStyle = sg; g.fill(); g.stroke();
+      g.strokeStyle = '#f4f0e8'; g.lineWidth = 6 * s; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(-22 * s, (-62 + k * 22) * s); g.lineTo(22 * s, (-62 + k * 22) * s); g.stroke(); }
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(-20 * s, -90 * s, 10 * s, 30 * s, 0, 0, 7); g.fill();
+      // джинсы, уходящие к камере
+      const jg = g.createLinearGradient(0, 110 * s, 0, 420 * s); jg.addColorStop(0, '#3c5a8a'); jg.addColorStop(1, '#2a3f66'); g.fillStyle = jg; g.beginPath(); g.moveTo(-50 * s, 110 * s); g.lineTo(50 * s, 110 * s); g.lineTo(80 * s, 520 * s); g.lineTo(-80 * s, 520 * s); g.closePath(); g.fill(); g.lineWidth = 8 * s; g.strokeStyle = '#15110c'; g.stroke();
+      g.restore(); }
+  }
+
+  // ========== выбор: закат над рекой ==========
+  SHOTS.choicebg = (() => {
+    const get = lazy('choicebg', () => { const st = Stage({ x: 0, y: 1.15, z: 0, F: 1400, tilt: -150 }); riverPlace(st, TOD.dusk, { seed: 23, sand: '#7a5048', sandFar: '#8a5a4a', wet: '#3a2a30', mud: '#3a2a2a', mud2: '#2a1e20', deep: '#2a2040', sunPath: 1 }); return st; });
+    return (u, d, t) => { const st = get(), P = TOD.dusk, list = [];
+      herdDrinking(st, t, P, list, L_(P, { rimW: 3, rimK: 1.2 }));
+      list.push({ d: 2.5, fn: () => tema(st, -.42, 0, 2.5, { view: 'back' }, L_(P, { rimK: 1.3 }), { shadow: { squash: .3, skew: .6, k: .35, blur: 4 } }) });
+      st.draw(g, { z: u * .05 }, list);
+      sparkles(t, 160, [0, 830, W, 420], 51);
+      motes(g, t, 40, [0, 500, W, 900], '#ffd890', 52, 2);   // светлячки
+      return { sun: st.sun, rays: .8, bloom: .6, grade: 'dusk' }; };
+  })();
+
+  return {
+    list: Object.keys(SHOTS), has: n => n in SHOTS,
+    draw(name, info) {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none';
+      g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+      const fx = SHOTS[name](info.u, info.dur, info.t) || {};
+      return { canvas: out, fx };
+    }
+  };
+}
