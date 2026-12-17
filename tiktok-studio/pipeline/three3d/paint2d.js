@@ -107,6 +107,7 @@ export function litSprite(g, bx, by, bw, bh, paint, L, sh = null) {
   else g.drawImage(c0, 0, 0, w, h, bx - pad, by - pad, w, h);
 }
 export function contact(g, x, y, rx, ry, a = .4) {
+  if (!(rx > 0) || !(ry > 0)) return;
   const gr = g.createRadialGradient(x, y, 0, x, y, rx); gr.addColorStop(0, `rgba(20,24,10,${a})`); gr.addColorStop(1, 'rgba(20,24,10,0)');
   g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y); g.fillStyle = gr; g.beginPath(); g.arc(x, y, rx, 0, 7); g.fill(); g.restore();
 }
@@ -286,7 +287,7 @@ export function Puppet(drawFn, cw = 600, ch = 1400, hM = 1.72, foot = 1345) {
   return {
     // g — целевой контекст, st — сцена; x — центр, y — уровень подошв (м), d — глубина
     draw(g, st, x, y, d, p, L, opt = {}) {
-      const [X, Y, s] = st.P(x, y, d), k = s * hM / ch * (opt.scale || 1), img = get(p);
+      const [X, Y, s] = st.P(x, y, d), k = s * hM / ch * (opt.scale || 1); if (!(k > 0)) return; const img = get(p);
       const bx = X - cw / 2 * k, by = Y - foot * k;
       if (opt.contact) contact(g, X, Y, cw * .36 * k, cw * .08 * k, opt.contact);
       litSprite(g, bx, by, cw * k, ch * k, qq => { if (opt.flip) { qq.save(); qq.translate(X, 0); qq.scale(-1, 1); qq.translate(-X, 0); } if (opt.rot) { qq.translate(X, Y); qq.rotate(opt.rot); qq.translate(-X, -Y); } qq.drawImage(img, bx, by, cw * k, ch * k); if (opt.flip) qq.restore(); }, L, opt.shadow ? Object.assign({ footY: Y }, opt.shadow) : null);
@@ -316,7 +317,7 @@ export function breath(g, t, X, Y, s, o = {}) {
     const gr = g.createRadialGradient(x, y, 0, x, y, rr); gr.addColorStop(0, `rgba(230,238,250,${.32 * (1 - kk)})`); gr.addColorStop(1, 'rgba(230,238,250,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
   g.restore();
 }
-export function glowDot(g, x, y, r, col, a = 1) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgb(col, a)); gr.addColorStop(.25, rgb(col, a * .45)); gr.addColorStop(1, rgb(col, 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+export function glowDot(g, x, y, r, col, a = 1) { if (!(r > 0)) return; const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgb(col, a)); gr.addColorStop(.25, rgb(col, a * .45)); gr.addColorStop(1, rgb(col, 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
 // перспективная плоскость из текстуры («мод-7»): z — расстояние от камеры вдоль плоскости, y камеры — высота над плоскостью
 export function Ground7(tex, ppm, x0, zLen) {
   const mips = [tex]; let c = tex; for (let i = 0; i < 4; i++) { const n = canvas(c.width / 2, c.height / 2), q = n.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, n.width, n.height); mips.push(n); c = n; }

@@ -270,7 +270,7 @@ export function buildMama2D(TL) {
     return (u, d, t) => { const w = get(), st = w.st;
       const tk = wordT(7, 'постуч') + .25, knocks = [0, .42, .84, 1.26, 1.68].map(a => tk + a + .25);
       let jolt = 0; for (const k of knocks) if (t >= k) jolt = Math.max(jolt, Math.exp(-(t - k) * 14));
-      const cam = { z: u * .35, x: Math.sin(t * 43) * jolt * .01 };
+      const cam = { z: Math.min(u, 7) * .12, x: Math.sin(t * 43) * jolt * .01 };
       st.draw(g, Object.assign({}, cam, { y: 1.4 + Math.sin(t * 37) * jolt * .01 }));
       w.roof.draw(g, Object.assign({}, w.cam, cam), { step: 2 }); parapet(st, cam, 20);
       st.cam = Object.assign({ zoom: 1 }, w.cam, cam);
