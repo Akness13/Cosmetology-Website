@@ -351,5 +351,5 @@ export function buildZakat2D(TL) {
 
   return { list: Object.keys(SHOTS), has: n => n in SHOTS,
     draw(name, info) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-      const fx = SHOTS[name](info.u, info.dur, info.t, info.li) || {}; return { canvas: out, fx }; } };
+      const fx = SHOTS[name](info.u, info.dur, info.t, EP >= 6 && info.cur !== undefined ? info.cur : info.li) || {}; return { canvas: out, fx }; } };
 }

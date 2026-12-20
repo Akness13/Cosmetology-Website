@@ -2512,7 +2512,7 @@ SH.sms = (u, d, t) => {
   ctx.fillStyle = '#05060a'; ctx.fillRect(-200, -200, W + 400, H + 400);
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; glow(540, 960, 1100, 'rgba(120,160,255,A)', .22); ctx.restore();
   const me = TL.lines[lineAt(t)].sms ? TL.lines[lineAt(t)] : TL.lines[CUR.li];
-  PHONE_FROM = me.from === 'unknown' ? '+7 913 ··· 42 17' : me.from === 'папа' ? 'Папа' : 'Мама';
+  PHONE_FROM = me.from === 'unknown' ? '+7 913 ··· 42 17' : me.from === 'папа' ? 'Папа' : me.from === 'Т' ? 'Т.' : 'Мама';
   const all = TL.lines.filter(L => L.sms && (L.from || '') === (me.from || '')), idx = all.findIndex(L => L === me);
   const lu = t - me.start, typing = lu < .7, msgs = all.slice(0, idx + (typing ? 0 : 1)).map(L => L.sms);
   if (me.buzz && lu < .35) ctx.translate(Math.sin(lu * 120) * 6, 0);
@@ -2766,7 +2766,7 @@ function drawSeg(seg, t) {
   ctx.save(); ctx.translate(W / 2, H / 2); CUR = seg;
   if (TL.r3d && window.R3D && R3D.has(seg.name) && !(TL.r3d_skip || []).includes(seg.name)) {   // 3D-сцена (pipeline/three3d)
     const li = Math.max(lineAt(t), seg.li);
-    ctx.drawImage(R3D.render(seg.name, { u: t - seg.start, dur: seg.end - seg.start, t, li }), -W / 2, -H / 2);
+    ctx.drawImage(R3D.render(seg.name, { u: t - seg.start, dur: seg.end - seg.start, t, li, cur: lineAt(t) }), -W / 2, -H / 2);
     ctx.restore(); return 0;
   }
   const r = SH[seg.name](t - seg.start, seg.end - seg.start, t, lineAt(t));

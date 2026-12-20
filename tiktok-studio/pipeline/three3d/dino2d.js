@@ -1,12 +1,13 @@
 // «Застрял в мире динозавров», серия 2+: рисованный 2D-мир (без 3D-геометрии).
 // Каждый кадр — многоплановая сцена (paint2d.Stage): запечённые живописные планы + живые персонажи и частицы.
 import { W, H, clamp, lerp, sst, ease, rng, canvas, mix, rgb, shade, noise2, Stage, litSprite, contact,
-  paintSky, paintRange, paintForest, paintMeadow, fernClump, cycad, horsetail, frond, palm } from './paint2d.js';
+  paintSky, paintRange, paintForest, paintMeadow, fernClump, cycad, horsetail, frond, palm, glowDot } from './paint2d.js';
 import { drawTema } from './dchars.js';
 import { drawTrike } from './dtrike.js';
 
 export function buildDino2D(TL) {
-  const LN = n => TL.lines[n - 1];
+  const LN = n => TL.lines[n - 1], EP = TL.number || 2;
+  const wordsT = (n, sub) => (LN(n).words || []).filter(w => w.w.toLowerCase().includes(sub)).map(w => w.t);
   const wordT = (n, sub) => { const L = LN(n); const w = (L.words || []).find(w => w.w.toLowerCase().includes(sub)); return w ? w.t : L.start; };
   const out = canvas(W, H), g = out.getContext('2d');
 
@@ -412,7 +413,200 @@ export function buildDino2D(TL) {
   }
 
   // ========== выбор: закат над рекой ==========
-  SHOTS.choicebg = (() => {
+
+  // ======================= СЕРИЯ 3: ночное болото, глаза в воде, пещера =======================
+  const NIGHT = { zen: '#040816', skyMid: '#0e2040', hor: '#24465a', moon: '#e8f0ff', far: { trunk: '#0a1418', dark: '#0c1a20', leaf: '#12262c', lit: '#4a6a80', sx: -1 },
+    mid: { trunk: '#060c0e', dark: '#08120f', leaf: '#0c1a16', lit: '#3a5a6a', sx: -1 }, plant: { trunk: '#0a1210', dark: '#060c0a', leaf: '#0e1c16', lit: '#4a7a7a' },
+    water: '#0a1a28', mud: '#2a2a2c', mudLit: '#7a8898', rim: '#a8c4ff', amb: '#24406a', bounce: '#1a2a3a', dir: [-1, -.8] };
+  const LN_ = (o = {}) => Object.assign({ dir: NIGHT.dir, rim: NIGHT.rim, rimK: .8, rimW: 5, amb: NIGHT.amb, ambK: .35, bounce: NIGHT.bounce, bounceK: .2, shadow: '#02050c', shadowK: .45, litK: .0 }, o);
+  function nightSkyPlane(st, o = {}) {
+    st.plane(9000, (q, M) => { const hv = M.horizon; const gr = q.createLinearGradient(0, 0, 0, hv); gr.addColorStop(0, NIGHT.zen); gr.addColorStop(.6, NIGHT.skyMid); gr.addColorStop(1, NIGHT.hor); q.fillStyle = gr; q.fillRect(0, 0, M.w, M.h);
+      const r = rng(o.seed || 61); for (let i = 0; i < 1400; i++) { const x = r() * M.w, y = Math.pow(r(), 1.3) * hv * .95, s = r() < .05 ? 2 : 1; q.fillStyle = `rgba(220,230,255,${.2 + r() * .7})`; q.fillRect(x, y, s, s); }
+      // млечный путь — полоса
+      q.save(); q.translate(M.w * .3, 0); q.rotate(.35); for (let i = 0; i < 900; i++) { const x = (r() - .5) * 120 * M.res, y = r() * M.h; q.fillStyle = `rgba(200,215,255,${r() * .35})`; q.fillRect(x, y, 1, 1); } const mg = q.createLinearGradient(-90 * M.res, 0, 90 * M.res, 0); mg.addColorStop(0, 'rgba(120,140,200,0)'); mg.addColorStop(.5, 'rgba(120,140,200,.12)'); mg.addColorStop(1, 'rgba(120,140,200,0)'); q.fillStyle = mg; q.fillRect(-90 * M.res, 0, 180 * M.res, M.h); q.restore();
+      const mx = M.w * (o.moon ? o.moon[0] : .78), my = hv * (o.moon ? o.moon[1] : .3), mr = 26 * M.res * 2; for (const [rr, a] of [[mr * 10, .1], [mr * 4, .16], [mr * 1.8, .3]]) { const mg2 = q.createRadialGradient(mx, my, 0, mx, my, rr); mg2.addColorStop(0, `rgba(200,215,255,${a})`); mg2.addColorStop(1, 'rgba(200,215,255,0)'); q.fillStyle = mg2; q.fillRect(0, 0, M.w, M.h); }
+      q.fillStyle = NIGHT.moon; q.beginPath(); q.arc(mx, my, mr, 0, 7); q.fill(); q.fillStyle = 'rgba(160,170,190,.4)'; for (const [dx, dy, ss] of [[-.3, -.2, .25], [.25, .15, .18], [.05, .4, .12]]) { q.beginPath(); q.arc(mx + dx * mr, my + dy * mr, ss * mr, 0, 7); q.fill(); }
+      q.fillStyle = NIGHT.hor; q.fillRect(0, hv, M.w, M.h); }, { res: .5, margin: 1.35 });
+    st.plane(2600, (q, M) => paintRange(q, M, { seed: 64, height: 500, col: '#0c1828', haze: '#1c3048', lit: '#6a88b0', sunSide: -1, lo: .1, rough: .6 }), { res: .5, margin: 1.35 });
+    // вулкан вдалеке с багровым отсветом
+    st.plane(2000, (q, M) => { const x = M.X(-700), y = M.Y(0); q.fillStyle = '#0a121e'; q.beginPath(); q.moveTo(x - 520 * M.k, y); q.lineTo(x - 60 * M.k, y - 230 * M.k); q.lineTo(x + 60 * M.k, y - 230 * M.k); q.lineTo(x + 520 * M.k, y); q.fill();
+      const vg = q.createRadialGradient(x, y - 230 * M.k, 0, x, y - 230 * M.k, 160 * M.k); vg.addColorStop(0, 'rgba(255,90,40,.5)'); vg.addColorStop(1, 'rgba(255,90,40,0)'); q.fillStyle = vg; q.fillRect(x - 200 * M.k, y - 400 * M.k, 400 * M.k, 400 * M.k); }, { res: .5, margin: 1.35 });
+  }
+  // болото: дальний лес-силуэт, вода с отражением луны, гряда-тропа вдаль
+  function swampPlace(st, o = {}) {
+    nightSkyPlane(st, o);
+    st.plane(500, (q, M) => paintForest(q, M, { seed: 301, n: 160, hMin: 16, hMax: 30, C: NIGHT.far, under: NIGHT.far.dark, underH: 4, mix: [.4, .3, .1, .2], haze: '#1c3a4a', hazeK: .45 }), { res: .5 });
+    st.plane(120, (q, M) => paintForest(q, M, { seed: 302, n: 50, hMin: 14, hMax: 26, C: NIGHT.mid, under: NIGHT.mid.dark, underH: 4, mix: [.3, .3, .2, .2], haze: '#16303e', hazeK: .25, gap: u => u > .38 && u < .62 }), { res: .75 });
+    // вода до горизонта
+    st.plane(110, (q, M) => { const yb = M.Y(0); const wg = q.createLinearGradient(0, yb, 0, M.h); wg.addColorStop(0, '#2a4a5c'); wg.addColorStop(.3, '#0e2232'); wg.addColorStop(1, '#040a12'); q.fillStyle = wg; q.fillRect(0, yb, M.w, M.h - yb);
+      const r = rng(303), mx = M.w * (o.moon ? o.moon[0] : .78); q.save(); q.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 360; i++) { const y = yb + Math.pow(r(), 1.5) * (M.h - yb), f = (y - yb) / 300, x = mx + (r() - .5) * (30 + f * 260), w = (8 + r() * 50) * (1 + f); q.strokeStyle = `rgba(200,220,255,${.08 + r() * .3})`; q.lineWidth = 1 + f; q.beginPath(); q.moveTo(x - w / 2, y); q.lineTo(x + w / 2, y); q.stroke(); }
+      for (let i = 0; i < 700; i++) { const y = yb + Math.pow(r(), 1.4) * (M.h - yb), f = (y - yb) / 300, w = (6 + r() * 40) * (1 + f), x = r() * M.w; q.strokeStyle = `rgba(120,160,200,${.03 + r() * .06})`; q.lineWidth = 1 + f; q.beginPath(); q.moveTo(x, y); q.lineTo(x + w, y); q.stroke(); }
+      q.restore();
+      // кочки и хвощи в воде
+      for (let i = 0; i < 30; i++) { const x = r() * M.w, y = yb + Math.pow(r(), 1.2) * (M.h - yb) * .5, k = M.k * (.4 + (y - yb) / (M.h - yb) * 3); horsetail(q, x, y, k * 1.2, NIGHT.plant, r); } });
+    st.plane(1.6, (q, M) => {
+      // папоротники-силуэты на переднем плане
+      const r2 = rng(306); for (let i = 0; i < 7; i++) { const x = i < 4 ? M.sx(-60 + i * 90) : M.sx(W - 260 + (i - 4) * 110); fernClump(q, x, M.sy(H + 60), M.k * (1.0 + r2() * .4), NIGHT.plant, r2); } }, { blur: 0 });
+  }
+  // гряда-тропа: рисуется вживую по текущей камере
+  const ridgeX = z => Math.sin(z * .12) * 1.2;
+  function drawRidge(st) { const c = st.cam, L = [], R = []; for (let z = 110; z >= c.z + .35; z /= 1.04) { const half = .55 + .1 * Math.sin(z * 1.7); L.push(st.P(ridgeX(z) - half, 0, z)); R.push(st.P(ridgeX(z) + half, 0, z)); }
+    g.beginPath(); L.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); for (let i = R.length - 1; i >= 0; i--) g.lineTo(R[i][0], R[i][1]); g.lineTo(R[R.length - 1][0], H + 50); g.lineTo(L[L.length - 1][0], H + 50); g.closePath();
+    const yh = L[0][1], mg = g.createLinearGradient(0, yh, 0, H); mg.addColorStop(0, '#3a4450'); mg.addColorStop(.25, '#2a2e34'); mg.addColorStop(1, '#14161a'); g.fillStyle = mg; g.fill();
+    g.save(); g.clip(); const r = rng(305); for (let i = 0; i < 260; i++) { const y = yh + Math.pow(r(), 1.6) * (H - yh), x = r() * W, f = (y - yh) / 200; g.fillStyle = `rgba(150,170,200,${r() * .15})`; g.beginPath(); g.ellipse(x, y, 3 * (1 + f), 1.2 * (1 + f), 0, 0, 7); g.fill(); } g.restore();
+    g.strokeStyle = 'rgba(170,200,255,.35)'; g.lineWidth = 3; g.beginPath(); R.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
+  // светлячки: n, гаснут все разом к моменту off
+  function fireflies(t, n, box, seed, off = 1e9) { const k = t < off ? 1 : Math.max(0, 1 - (t - off) * 4); if (k <= 0) return; g.save(); g.globalAlpha = k; motes(g, t, n, box, '#d8ff8a', seed, 3.2); g.restore(); }
+  // глаза в воде: пары красноватых отблесков; появляются по одной паре
+  const EYES = (() => { const r = rng(311), a = []; for (let i = 0; i < 9; i++) a.push({ x: (r() - .5) * 6 + (i % 2 ? 2.0 : -2.0), d: 4 + r() * 12, gap: .14 + r() * .05 }); return a.sort((p, q) => q.d - p.d); })();
+  function eyesAt(st, t, nOn, beamX = null) {
+    g.save(); g.globalCompositeOperation = 'lighter';
+    EYES.slice(0, nOn).forEach((e, i) => { const [X, Y, sc] = st.P(e.x, .06, e.d), blink = Math.sin(t * .7 + i * 2.3) > .96 ? .1 : 1, inBeam = beamX === null ? 1 : clamp(1.4 - Math.abs(X - beamX) / 420);
+      for (const sx of [-1, 1]) { const ex = X + sx * e.gap * sc / 2; glowDot(g, ex, Y, Math.max(14, sc * .2), '#ff4a1a', .75 * blink * inBeam); glowDot(g, ex, Y, Math.max(4, sc * .05), '#ffe8c0', 1 * blink * inBeam); }
+      // отражение в воде
+      for (const sx of [-1, 1]) glowDot(g, X + sx * e.gap * sc / 2, Y + sc * .06, Math.max(8, sc * .1), '#ff4a1a', .25 * blink * inBeam); });
+    g.restore();
+  }
+  // ======== 1. закат: стадо уснуло, Тёма уходит ========
+  SHOTS.dusk = (() => { const get = lazy('dusk3', () => { const st = Stage({ x: 0, y: 1.15, z: 0, F: 1400, tilt: -150 }); riverPlace(st, TOD.dusk, { seed: 23, sunPath: 1 }); return st; });
+    return (u, d, t) => { const st = get(), P = TOD.dusk, list = [];
+      for (const [x, dd, f, calf] of [[-6, 22, 1, 0], [-2.5, 26, 0, 0], [-4.2, 19, 0, 1], [2.5, 30, 1, 0], [5, 24, 0, 0]]) list.push({ d: dd, fn: () => trike(st, x, dd, { flip: f, calf, phase: 0 }, L_(P, { rimW: 3, rimK: 1.2 })) });
+      const tx = .3 + u * .08, td = 3.2 + u * .25;
+      list.push({ d: td, fn: () => tema(st, tx, 0, td, { view: 'back', pose: 'walk', phase: t * TOM }, L_(P, { rimK: 1.3 }), { shadow: { squash: .3, skew: .6, k: .35, blur: 4 } }) });
+      st.draw(g, { z: u * .05 }, list);
+      sparkles(t, 120, [0, 830, W, 420], 61);
+      motes(g, t, 30, [0, 600, W, 800], '#d8ff8a', 62, 2.5);
+      return { sun: st.sun, rays: .7, bloom: .6, grade: 'dusk' }; };
+  })();
+  // ======== 2/4. ночное болото и светлячки — «второе небо» ========
+  SHOTS.swamp = (() => { const get = lazy('swamp', () => { const st = Stage({ x: 0, y: 1.6, z: 0, F: 1400, tilt: -40 }); swampPlace(st); return st; });
+    return (u, d, t, li) => { const st = get(), n = li + 1, list = [], off = n === 4 ? wordT(4, 'погасл') : 1e9;
+      const td = 4.2 + u * .5;
+      list.push({ d: 100, fn: () => drawRidge(st) });
+      list.push({ d: td, fn: () => tema(st, ridgeX(td), 0, td, { view: 'back', pose: 'walk', phase: t * TOM }, LN_({ rimK: 1 }), { shadow: { squash: .3, skew: .6, k: .3, blur: 4 } }) });
+      st.draw(g, { z: u * .2 }, list);
+      fireflies(t, 220, [0, 500, W, 1300], 71, off); fireflies(t, 80, [0, 900, W, 900], 72, off);
+      // отражения светлячков в воде
+      if (t < off + .3) { g.save(); g.globalAlpha = .35 * (t < off ? 1 : Math.max(0, 1 - (t - off) * 4)); g.translate(0, 2 * 1080); g.scale(1, -1); motes(g, t, 80, [0, 780, W, 300], '#d8ff8a', 73, 2.5); g.restore(); }
+      return { sun: [.78, .15], rays: 0, bloom: t < off ? .9 : .4, grade: 'night' }; };
+  })();
+  // ======== 3/8. след кроссовка в лунной грязи (сверху) ========
+  const MUD = lazy('mud3', () => { const w = W, h = H * 2.2, c = canvas(w, h), q = c.getContext('2d'), r = rng(321), Nz = noise2(322);
+    q.fillStyle = '#26282c'; q.fillRect(0, 0, w, h);
+    const im = q.getImageData(0, 0, w, h), D = im.data; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, n = Nz.fbm(x / 160, y / 160, 4) - .5, gn = (r() - .5) * 14; D[i] += n * 60 + gn; D[i + 1] += n * 62 + gn; D[i + 2] += n * 70 + gn; } q.putImageData(im, 0, 0);
+    // вода по краям — узкая гряда
+    for (const side of [0, 1]) { const gr = q.createLinearGradient(side ? w : 0, 0, side ? w - 300 : 300, 0); gr.addColorStop(0, '#04101c'); gr.addColorStop(.6, 'rgba(6,20,34,.85)'); gr.addColorStop(1, 'rgba(6,20,34,0)'); q.fillStyle = gr; q.fillRect(side ? w - 300 : 0, 0, 300, h); }
+    for (let i = 0; i < 600; i++) { const side = r() < .5, x = side ? r() * 180 : w - r() * 180, y = r() * h; q.strokeStyle = `rgba(150,180,220,${r() * .2})`; q.lineWidth = 2; q.beginPath(); q.moveTo(x, y); q.lineTo(x + 20 + r() * 40, y); q.stroke(); }
+    // отпечатки кроссовка: протектор
+    const shoe = (x, y, a, left) => { q.save(); q.translate(x, y); q.rotate(a); if (left) q.scale(-1, 1);
+      const path = new Path2D(); path.moveTo(0, -95); path.bezierCurveTo(42, -95, 46, -30, 38, 10); path.bezierCurveTo(32, 50, 36, 90, 10, 100); path.bezierCurveTo(-24, 104, -32, 60, -30, 20); path.bezierCurveTo(-34, -20, -44, -95, 0, -95);
+      q.fillStyle = 'rgba(8,10,14,.75)'; q.fill(path); q.save(); q.clip(path); q.strokeStyle = 'rgba(110,130,160,.55)'; q.lineWidth = 6; for (let k = -90; k < 100; k += 16) { q.beginPath(); q.moveTo(-40, k); q.lineTo(40, k + 6); q.stroke(); } q.restore();
+      q.strokeStyle = 'rgba(190,210,240,.6)'; q.lineWidth = 4; q.stroke(path); q.restore(); };
+    for (let i = 0; i < 12; i++) shoe(w / 2 + (i % 2 ? 70 : -70) + Math.sin(i * .5) * 40, h - 200 - i * 340, Math.sin(i * .5) * .12, i % 2);
+    return c; });
+  SHOTS.mud = (u, d, t, li) => { const n = li + 1, c = MUD(), k = u / Math.max(d, 1), y = (n === 3 ? 0 : .35) * c.height * .4 + k * 420;
+    g.drawImage(c, 0, -(c.height - H) + y);
+    // лунный свет: холодное пятно и тени
+    g.save(); g.globalCompositeOperation = 'soft-light'; glowDot(g, W * .65, H * .35, 1000, '#bcd4ff', .6); g.restore();
+    if (n === 8) { const [X0] = [0]; g.save(); g.globalCompositeOperation = 'lighter'; for (const [x, y2] of [[90, 500], [1000, 1200], [60, 1500]]) { glowDot(g, x - 14, y2, 16, '#ff5a2a', .4 + .2 * Math.sin(t * 2 + x)); glowDot(g, x + 14, y2, 16, '#ff5a2a', .4 + .2 * Math.sin(t * 2 + x)); } g.restore(); }
+    fireflies(t, n === 3 ? 60 : 0, [0, 0, W, H], 74);
+    return { sun: [.65, .2], rays: 0, bloom: .5, grade: 'night', dof: [.5, .3] }; };
+  // ======== 5/6. фонарик над водой — глаза загораются по одной паре ========
+  SHOTS.eyes = (() => { const get = lazy('eyes', () => { const st = Stage({ x: 0, y: 1.5, z: 0, F: 1400, tilt: 80 }); swampPlace(st, { moon: [.15, .25] }); return st; });
+    return (u, d, t, li) => { const st = get(), n = li + 1;
+      const on = n === 5 ? t > wordT(5, 'включ') + .2 : true;
+      st.draw(g, { z: u * .1 }, [{ d: 100, fn: () => drawRidge(st) }]); st.cam = Object.assign({ zoom: 1 }, st.cam0, { z: u * .1 });
+      // темнее: без фонаря — почти ничего не видно
+      g.fillStyle = 'rgba(2,4,10,.55)'; g.fillRect(0, 0, W, H);
+      let nOn = 0; if (on) { const ts = [wordT(5, 'глаз'), ...wordsT(5, 'пар'), wordT(5, 'ещё')].filter(x => x > 0).sort((a, b) => a - b); nOn = n === 5 ? [2, 3, 5, 9].reduce((a, c, i) => t > (ts[i] || 1e9) ? c : a, 0) : 9; }
+      const sweep = W * .5 + Math.sin(t * .6) * 260;
+      if (on) { // луч фонаря из нижнего левого угла
+        g.save(); g.globalCompositeOperation = 'lighter'; const ox = 120, oy = H + 40; const ang = Math.atan2(1050 - oy, sweep - ox); const gr = g.createRadialGradient(ox, oy, 0, ox, oy, 1500); gr.addColorStop(0, 'rgba(255,248,215,.55)'); gr.addColorStop(1, 'rgba(255,248,215,0)'); g.fillStyle = gr;
+        g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + Math.cos(ang - .2) * 1700, oy + Math.sin(ang - .2) * 1700); g.lineTo(ox + Math.cos(ang + .2) * 1700, oy + Math.sin(ang + .2) * 1700); g.closePath(); g.fill(); g.restore(); }
+      eyesAt(st, t, nOn, on ? sweep : null);
+      // рука с фонарём
+      g.save(); g.translate(150, H - 60); g.rotate(-.75); g.fillStyle = '#3a3a40'; g.beginPath(); g.roundRect(-30, -60, 60, 160, 12); g.fill(); g.lineWidth = 10; g.strokeStyle = '#0b0d14'; g.stroke(); g.restore();
+      g.fillStyle = '#2a7a80'; g.beginPath(); g.ellipse(100, H - 10, 120, 90, -.5, 0, 7); g.fill(); g.lineWidth = 12; g.strokeStyle = '#0b0d14'; g.stroke();
+      return { sun: [.15, .2], rays: 0, bloom: .7, grade: 'night' }; };
+  })();
+  // ======== 7. Тёма крупно: замер посреди гряды ========
+  SHOTS.freeze = (() => { const get = lazy('freeze', () => { const st = Stage({ x: 0, y: 1.3, z: 0, F: 1400, tilt: 120 }); swampPlace(st); st.items.forEach(it => { if (it.c && it.d > 3) { const c2 = canvas(it.c.width, it.c.height), q = c2.getContext('2d'); q.filter = 'blur(5px)'; q.drawImage(it.c, 0, 0); it.c = c2; } }); return st; });
+    return (u, d, t) => { const st = get(), list = [];
+      list.push({ d: 100, fn: () => drawRidge(st) });
+      list.push({ d: 1.5, fn: () => tema(st, 0, -.05, 1.5, { view: 'front', pose: 'stand', eyes: 'wide', mouth: 'tight', torch: 1 }, LN_({ rimK: 1.1, litK: .25 }), { contact: false }) });
+      st.cam = Object.assign({ zoom: 1 }, st.cam0, { z: u * .04 }); list.push({ d: 3.5, fn: () => eyesAt(st, t, 9) });
+      st.draw(g, { z: u * .04 }, list);
+      g.fillStyle = 'rgba(2,4,10,.25)'; g.fillRect(0, 0, W, H);
+      // свет фонаря снизу на лицо
+      g.save(); g.globalCompositeOperation = 'soft-light'; glowDot(g, W * .62, H * .72, 700, '#fff0c0', .55); g.restore();
+      return { sun: [.8, .2], rays: 0, bloom: .6, grade: 'night', dof: [.42, .15] }; };
+  })();
+  // ======== 9. в темноте по гряде, без фонаря ========
+  SHOTS.walk = (() => { const get = lazy('walk3', () => { const st = Stage({ x: 0, y: 1.8, z: 0, F: 1400, tilt: -80 }); swampPlace(st, { moon: [.6, .2] }); return st; });
+    return (u, d, t) => { const st = get(), list = [], td = 5.5 + u * .35;
+      list.push({ d: 100, fn: () => drawRidge(st) });
+      list.push({ d: td, fn: () => tema(st, ridgeX(td), 0, td, { view: 'back', pose: 'walk', phase: t * TOM * .8 }, LN_({ rimK: .9 }), { shadow: { squash: .3, skew: .6, k: .3, blur: 4 } }) });
+      st.draw(g, { z: u * .3 }, list); st.cam = Object.assign({ zoom: 1 }, st.cam0, { z: u * .3 });
+      g.fillStyle = 'rgba(2,4,10,.45)'; g.fillRect(0, 0, W, H);
+      eyesAt(st, t, 5);
+      return { sun: [.6, .2], rays: 0, bloom: .5, grade: 'night' }; };
+  })();
+  // ======== 10/14. рассвет: скала, пещера, кострище ещё дымится ========
+  function caveRock(q, M, o) {
+    const r = rng(331), Nz = noise2(332), X0 = M.X(-6), X1 = M.X(9), yb = M.Y(0), top = M.Y(11);
+    q.beginPath(); q.moveTo(X0 - 200, yb + 40); for (let x = X0 - 200; x <= X1 + 200; x += 10) { const u = (x - X0) / (X1 - X0); q.lineTo(x, top + (1 - Math.sin(clamp(u) * Math.PI)) * 300 * M.k / 30 + Nz(x / 120, 1) * 60 * M.k / 30 + (u < 0 || u > 1 ? 900 : 0)); } q.lineTo(X1 + 200, yb + 40); q.closePath();
+    const gr = q.createLinearGradient(X0, 0, X1, 0); gr.addColorStop(0, '#6a6070'); gr.addColorStop(.5, '#4a4452'); gr.addColorStop(1, '#2a2632'); q.fillStyle = gr; q.fill();
+    q.save(); q.clip(); for (let i = 0; i < 60; i++) { const x = X0 + r() * (X1 - X0), y = top + r() * (yb - top); q.strokeStyle = `rgba(20,16,26,${.2 + r() * .3})`; q.lineWidth = 2 + r() * 4; q.beginPath(); q.moveTo(x, y); q.lineTo(x + (r() - .5) * 80, y + 40 + r() * 120); q.stroke(); }
+    // слои породы
+    for (let k = 0; k < 8; k++) { q.strokeStyle = 'rgba(160,140,150,.15)'; q.lineWidth = 3; q.beginPath(); for (let x = X0; x < X1; x += 20) { const y = top + 60 + k * (yb - top) / 9 + Math.sin(x * .01 + k) * 10; x === X0 ? q.moveTo(x, y) : q.lineTo(x, y); } q.stroke(); }
+    // вход в пещеру
+    const cx = M.X(.4), cw = 2.4 * M.k, ch = 2.8 * M.k; const cg = q.createRadialGradient(cx, yb - ch * .4, 0, cx, yb - ch * .4, cw); cg.addColorStop(0, '#000'); cg.addColorStop(.7, '#05040a'); cg.addColorStop(1, '#16121c');
+    q.fillStyle = cg; q.beginPath(); q.moveTo(cx - cw / 2, yb); q.bezierCurveTo(cx - cw * .6, yb - ch * .8, cx - cw * .2, yb - ch, cx + cw * .1, yb - ch * .98); q.bezierCurveTo(cx + cw * .5, yb - ch * .9, cx + cw * .6, yb - ch * .5, cx + cw / 2, yb); q.closePath(); q.fill();
+    // лианы и папоротники по краю скалы
+    for (let i = 0; i < 18; i++) { const x = X0 + r() * (X1 - X0); q.strokeStyle = 'rgba(30,50,30,.8)'; q.lineWidth = 3; q.beginPath(); q.moveTo(x, top + 20); q.quadraticCurveTo(x + 10, top + 120 + r() * 100, x - 5, top + 200 + r() * 200); q.stroke(); }
+    q.restore();
+  }
+  const DAWNP = Object.assign({}, TOD.morn, { grass: { col: '#5a6a5a', lit: '#d8b088', dark: '#2a3430' }, plant: { trunk: '#3a3028', dark: '#1a2620', leaf: '#2c4430', lit: '#c8a080' }, sky: Object.assign({}, TOD.morn.sky, { zen: '#2a3a6a', mid: '#8a8aa8', hor: '#f0b090', sunCol: '#ffb880', glow: .9 }), sun: [.85, .92] });
+  SHOTS.cave = (() => { const get = lazy('cave', () => { const st = Stage({ x: 0, y: 1.4, z: 0, F: 1400, tilt: -40 }); const P = DAWNP;
+      skyPlane(st, P, { seed: 41 }); st.plane(400, (q, M) => paintForest(q, M, { seed: 341, n: 120, hMin: 16, hMax: 28, C: P.far, under: P.far.dark, underH: 4, mix: [.4, .3, .1, .2], haze: P.haze, hazeK: .5 }), { res: .5 }); haze(st, 300, P, .5, 20);
+      st.plane(16, (q, M) => { caveRock(q, M); }); 
+      for (const [dd, sd] of [[12, 351], [7, 352]]) st.plane(dd, (q, M) => paintMeadow(q, M, Object.assign({ seed: sd, top: .3, flowers: 80, depthPx: M.h - M.Y(0), haze: P.haze, hazeK: .1, wind: .2 }, P.grass)));
+      st.plane(1.4, (q, M) => { const r = rng(355); for (let i = 0; i < 5; i++) fernClump(q, i < 3 ? M.sx(-40 + i * 120) : M.sx(W - 200 + (i - 3) * 140), M.sy(H + 40), M.k * (.8 + r() * .3), P.plant, r); }, { blur: 5 });
+      return st; });
+    return (u, d, t, li) => { const st = get(), n = li + 1, P = DAWNP, list = [];
+      // кострище: камни по кругу, угли тлеют, дым
+      list.push({ d: 2.6, fn: () => { const [X, Y, sc] = st.P(.5, 0, 2.6); if (!(sc > 0)) return; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; g.fillStyle = '#4a4450'; g.beginPath(); g.ellipse(X + Math.cos(a) * sc * .45, Y + Math.sin(a) * sc * .1, sc * .09, sc * .06, 0, 0, 7); g.fill(); }
+        g.fillStyle = '#16100e'; g.beginPath(); g.ellipse(X, Y, sc * .35, sc * .07, 0, 0, 7); g.fill(); g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) glowDot(g, X + (i - 2.5) * sc * .08, Y - sc * .01, sc * .05, '#ff6a20', .5 + .4 * Math.sin(t * 3 + i * 1.7)); glowDot(g, X, Y, sc * .6, '#ff7a30', .18); g.restore();
+        const r = rng(9); for (let i = 0; i < 16; i++) { const ph = (t * .2 + r()) % 1; g.globalAlpha = (1 - ph) * .25; glowDot(g, X + Math.sin(ph * 6 + i) * sc * .2 + ph * sc * .5, Y - ph * sc * 3, sc * (.15 + ph * .5), '#c8c0c8', 1); } g.globalAlpha = 1; } });
+      if (n === 10) list.push({ d: 4.5, fn: () => tema(st, -1.1, 0, 4.5, { view: 'back', pose: 'stand' }, L_(P, { rimK: 1.1 }), { shadow: { squash: .3, skew: .8, k: .35, blur: 4 } }) });
+      st.draw(g, { z: n === 14 ? 4 + u * .35 : u * .25 }, list); st.cam = Object.assign({ zoom: 1 }, st.cam0, { z: n === 14 ? 4 + u * .35 : u * .25 });
+      if (n === 14) { // выдох из темноты: облачко пара у входа
+        const [X, Y, sc] = st.P(.4, 1.3, 16), ph = clamp((t - wordT(14, 'выдох')) / 2.2); if (ph > 0 && ph < 1) { g.globalAlpha = Math.sin(ph * Math.PI) * .35; glowDot(g, X + ph * sc * 1.2, Y - ph * sc * .2, sc * (.4 + ph * .8), '#d8dce8', 1); g.globalAlpha = 1; } }
+      return { sun: st.sun, rays: .55, bloom: .55, grade: 'eve' }; };
+  })();
+  // ======== 11/12. стена: сотни палочек-дней и буква «Т» ========
+  const WALL = lazy('wall3', () => { const w = W * 2, h = H * 1.8, c = canvas(w, h), q = c.getContext('2d'), r = rng(361), Nz = noise2(362);
+    q.fillStyle = '#5a5260'; q.fillRect(0, 0, w, h); const im = q.getImageData(0, 0, w, h), D = im.data; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, n = Nz.fbm(x / 140, y / 140, 5) - .5, gn = (r() - .5) * 16; D[i] += n * 70 + gn; D[i + 1] += n * 64 + gn; D[i + 2] += n * 70 + gn; } q.putImageData(im, 0, 0);
+    for (let i = 0; i < 40; i++) { q.strokeStyle = 'rgba(20,16,24,.4)'; q.lineWidth = 2 + r() * 4; const x = r() * w, y = r() * h; q.beginPath(); q.moveTo(x, y); q.lineTo(x + (r() - .5) * 200, y + r() * 200); q.stroke(); }
+    // палочки: группы по 5 (четыре + перечёркнутая), 330 штук
+    const scratch = (x1, y1, x2, y2) => { q.strokeStyle = 'rgba(20,16,22,.85)'; q.lineWidth = 7; q.beginPath(); q.moveTo(x1, y1); q.lineTo(x2, y2); q.stroke(); q.strokeStyle = 'rgba(200,190,200,.55)'; q.lineWidth = 2.5; q.beginPath(); q.moveTo(x1 + 3, y1 + 1); q.lineTo(x2 + 3, y2 + 1); q.stroke(); };
+    let cnt = 0; for (let row = 0; row < 11 && cnt < 330; row++) for (let gI = 0; gI < 8 && cnt < 330; gI++) { const x0 = 200 + gI * 230 + (r() - .5) * 20, y0 = 160 + row * 150 + (r() - .5) * 16;
+      for (let k = 0; k < 4; k++) scratch(x0 + k * 30 + (r() - .5) * 4, y0, x0 + k * 30 + (r() - .5) * 8, y0 + 100); scratch(x0 - 14, y0 + 80, x0 + 112, y0 + 20); cnt += 5; }
+    // буква «Т» внизу — крупная, глубоко выцарапана
+    const tx = w * .45, ty = h * .8; q.lineCap = 'round'; for (const [a, b, c2, d2] of [[tx - 140, ty - 160, tx + 140, ty - 170], [tx, ty - 165, tx + 6, ty + 60]]) { q.strokeStyle = 'rgba(14,10,16,.95)'; q.lineWidth = 26; q.beginPath(); q.moveTo(a, b); q.lineTo(c2, d2); q.stroke(); q.strokeStyle = 'rgba(220,210,220,.6)'; q.lineWidth = 7; q.beginPath(); q.moveTo(a + 8, b + 4); q.lineTo(c2 + 8, d2 + 4); q.stroke(); }
+    return { c, w, h, tx, ty }; });
+  SHOTS.tally = (u, d, t, li) => { const n = li + 1, Wl = WALL(), L = LN(n);
+    let sc, cx, cy; if (n === 11) { const k = clamp((t - L.start) / (L.end - L.start)); sc = 1.0 + k * .12; cx = lerp(Wl.w * .3, Wl.w * .62, k); cy = lerp(Wl.h * .26, Wl.h * .38, k); }
+    else { const k = ease(clamp((t - wordT(12, 'букв')) / 1.6)); sc = lerp(1.0, 1.6, k); cx = lerp(Wl.w * .55, Wl.tx, k); cy = lerp(Wl.h * .55, Wl.ty - 60, k); }
+    g.save(); g.translate(W / 2, H / 2); g.scale(sc, sc); g.translate(-cx, -cy); g.drawImage(Wl.c, 0, 0); g.restore();
+    // пятно утреннего света из входа + свет фонаря
+    g.save(); g.globalCompositeOperation = 'multiply'; const vg = g.createRadialGradient(W * .5, H * .45, H * .2, W * .5, H * .45, H * .8); vg.addColorStop(0, 'rgba(255,255,255,1)'); vg.addColorStop(1, 'rgba(20,20,40,1)'); g.fillStyle = vg; g.fillRect(0, 0, W, H); g.restore();
+    g.save(); g.globalCompositeOperation = 'soft-light'; glowDot(g, W * .55 + Math.sin(t * .8) * 120, H * .45, 700, '#ffd8a0', .7); g.restore();
+    motes(g, t, 40, [0, 0, W, H], '#ffe0b0', 81, 2);
+    return { sun: [.9, .1], rays: .3, bloom: .5, grade: 'eve', dof: [.45, .35] }; };
+  if (EP >= 3) SHOTS.choicebg = (u, d, t) => SHOTS.cave(u * .5, d, t, 9);
+  else SHOTS.choicebg = (() => {
     const get = lazy('choicebg', () => { const st = Stage({ x: 0, y: 1.15, z: 0, F: 1400, tilt: -150 }); riverPlace(st, TOD.dusk, { seed: 23, sand: '#7a5048', sandFar: '#8a5a4a', wet: '#3a2a30', mud: '#3a2a2a', mud2: '#2a1e20', deep: '#2a2040', sunPath: 1 }); return st; });
     return (u, d, t) => { const st = get(), P = TOD.dusk, list = [];
       herdDrinking(st, t, P, list, L_(P, { rimW: 3, rimK: 1.2 }));
@@ -428,7 +622,7 @@ export function buildDino2D(TL) {
     draw(name, info) {
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none';
       g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-      const fx = SHOTS[name](info.u, info.dur, info.t) || {};
+      const fx = SHOTS[name](info.u, info.dur, info.t, EP >= 3 && info.cur !== undefined ? info.cur : info.li) || {};
       return { canvas: out, fx };
     }
   };

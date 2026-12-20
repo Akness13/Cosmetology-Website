@@ -55,6 +55,7 @@ export function Stage(cam0, opt = {}) {
       const c = st.cam; const all = [...items, ...extra].sort((a, b) => b.d - a.d);
       for (const it of all) {
         if (it.fn) { g.save(); it.fn(g, st); g.restore(); continue; }
+        if (it.d - c.z <= .05) continue;   // план позади камеры
         const s = (it.d - cam0.z) / (it.d - c.z) * c.zoom / it.res;
         const ox = W / 2 - it.U0 * s + (cam0.x - c.x) * it.k * s * it.res;
         const oy = H / 2 + (c.tilt || 0) * c.zoom - it.V0 * s + (c.y - cam0.y) * it.k * s * it.res;

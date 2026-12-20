@@ -135,12 +135,13 @@
    "pause": 0.4
   },
   {
-   "shot": "chat",
+   "shot": "sms",
    "text": "И тут телефон завибрировал. Сам. Выключенный.",
    "pause": 0.4,
    "buzz": true,
    "sms": "Не входи в пещеру.",
-   "from": "Т"
+   "from": "Т",
+   "nocap": true
   },
   {
    "shot": "cave",
