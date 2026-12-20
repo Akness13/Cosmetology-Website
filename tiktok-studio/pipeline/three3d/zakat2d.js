@@ -5,7 +5,8 @@ import { W, H, clamp, lerp, sst, ease, rng, canvas, mix, rgb, shade, noise2, Sta
 import { drawLeva, drawMisha, drawElder, drawWalker, drawSled, lantern } from './zchars.js';
 
 export function buildZakat2D(TL) {
-  const LN = n => TL.lines[n - 1];
+  const LN = n => TL.lines[n - 1], EP = TL.number || 5;
+  const wordsT = (n, sub) => (LN(n).words || []).filter(w => w.w.toLowerCase().includes(sub)).map(w => w.t);
   const wordT = (n, sub) => { const L = LN(n); const w = (L.words || []).find(w => w.w.toLowerCase().includes(sub)); return w ? w.t : L.start; };
   const out = canvas(W, H), g = out.getContext('2d');
   const leva = Puppet(drawLeva, 600, 1400, 1.6, 1345), vera = Puppet(drawElder, 600, 1400, 1.82, 1350), misha = Puppet(drawMisha, 600, 1400, 1.2, 1345);
@@ -68,10 +69,10 @@ export function buildZakat2D(TL) {
   SHOTS.vera = (() => { const get = lazy('vera', () => plainWorld({ x: 0, y: 1.35, z: 0, F: 1400, tilt: -60 }, { blurAt: d => d > 15 && d < 200 ? 2 : 0 }));
     return (u, d, t, li) => { const st = get(), n = li + 1, list = [];
       column(st, t, list, LZ({ rimW: 3 }), { skip: p => p.d < 12 });
-      const talk = n === 5 && t > LN(5).start + .1 && Math.sin(t * 13) > -.2;
-      list.push({ d: 3.6, fn: () => { vera.draw(g, st, .75, 0, 3.6, { lamp: 1, eyes: n === 5 ? 'dot' : 'down', mouth: talk ? 'o' : 'line' }, LZ(), { contact: .4, shadow: { squash: .4, skew: -1.4, k: .4, blur: 4 } });
+      const talk = EP === 5 && n === 5 && t > LN(5).start + .1 && Math.sin(t * 13) > -.2;
+      list.push({ d: 3.6, fn: () => { vera.draw(g, st, .75, 0, 3.6, { lamp: 1, eyes: EP === 5 && n === 5 ? 'dot' : 'down', mouth: talk ? 'o' : 'line' }, LZ(), { contact: .4, shadow: { squash: .4, skew: -1.4, k: .4, blur: 4 } });
         const [X, Y, s] = st.P(.75 + .17, .62, 3.6); lanternGlow(X, Y, s * .25, t, 1.3); } });
-      list.push({ d: 3.2, fn: () => leva.draw(g, st, -.75, 0, 3.2, { view: 'side', pose: 'stand', frost: 1, scarf: .7, mouth: n === 1 && Math.sin(t * 12) > 0 && t < LN(1).end ? 'o' : 'line' }, LZ(), { contact: .4, shadow: { squash: .4, skew: -1.4, k: .4, blur: 4 } }) });
+      list.push({ d: 3.2, fn: () => leva.draw(g, st, -.75, 0, 3.2, { view: 'side', pose: 'stand', frost: 1, scarf: .7, mouth: EP === 5 && n === 1 && Math.sin(t * 12) > 0 && t < LN(1).end ? 'o' : 'line' }, LZ(), { contact: .4, shadow: { squash: .4, skew: -1.4, k: .4, blur: 4 } }) });
       st.draw(g, { z: u * .12, x: Math.sin(u * .3) * .05 }, list);
       const [bx, by, bs] = st.P(-.45, 1.38, 3.2); breath(g, t, bx, by, bs, { dx: .7, per: 2.2 });
       snowfall(g, t, { n: 70, big: 5, a: .5, wind: .8, speed: .5, seed: 81, col: '255,225,205' });
@@ -197,8 +198,150 @@ export function buildZakat2D(TL) {
     const vg = g.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .75); vg.addColorStop(0, 'rgba(200,215,255,0)'); vg.addColorStop(1, `rgba(200,215,255,${.25 * k})`); g.fillStyle = vg; g.fillRect(0, 0, W, H);
     g.restore();
   }
+
+  // ======================= СЕРИЯ 6: люк у третьего креста =======================
+  // время ударов: серия 6, реплика 6 — Лёва стучит; реплика 9 — три ответных удара снизу
+  const KN = (() => { if (EP < 6) return { mine: [], theirs: [] };
+    const a = wordsT(6, 'постуч'), e = wordsT(6, 'ещё'), b = wordT(6, 'пока'), L6 = LN(6);
+    const mine = [a[0] + .1, ...(a[1] ? [a[1] + .1] : []), ...e.map(x => x + .05)];
+    for (let x = b + .1; x < L6.end + .2; x += .26) mine.push(x);
+    const u = wordT(9, 'удар'), theirs = [u + .35, u + .8, u + 1.25];
+    return { mine, theirs }; })();
+  const jolt = (t, arr, dec = 16) => { let j = 0; for (const k of arr) if (t >= k) j = Math.max(j, Math.exp(-(t - k) * dec)); return j; };
+  // люк в земле: x, d — центр, R — радиус (м); o.clear — сколько снега сметено (0..1), o.lift — щель (0..1), o.glow
+  function drawHatch(st, x, d, R, t, o = {}) {
+    const c = st.cam, [X, Y, s] = st.P(x, 0, d), rx = R * s, ry = rx * c.y / (d - c.z), jy = (o.jolt || 0) * -10;
+    // проталина вокруг: тёплый подтаявший снег
+    g.save(); g.translate(X, Y); g.scale(1, ry / rx);
+    const mg = g.createRadialGradient(0, 0, rx * .9, 0, 0, rx * 2.1); mg.addColorStop(0, 'rgba(40,36,70,.55)'); mg.addColorStop(1, 'rgba(40,36,70,0)'); g.fillStyle = mg; g.beginPath(); g.arc(0, 0, rx * 2.1, 0, 7); g.fill();
+    // обод
+    g.fillStyle = '#1a1820'; g.beginPath(); g.arc(0, 0, rx * 1.08, 0, 7); g.fill();
+    g.restore();
+    // свет из щели
+    const lift = o.lift || 0;
+    if (lift > 0) { g.save(); g.globalCompositeOperation = 'lighter'; const gl = (o.glow ?? 1) * (.85 + .15 * Math.sin(t * 9) * Math.sin(t * 5.3));
+      glowDot(g, X, Y - ry * .9, rx * 1.8, '#ffb060', .3 * gl * lift * 4); glowDot(g, X, Y - ry * .6, rx * .9, '#ffe0a0', .5 * gl);
+      // пар столбом вверх
+      const r = rng(31); for (let i = 0; i < 14; i++) { const ph = (t * .35 + r()) % 1, sx = X + (r() - .5) * rx * 1.4 + Math.sin(t + i) * 20, sy = Y - ry - ph * rx * 3.2; g.globalAlpha = (1 - ph) * .07 * gl; glowDot(g, sx, sy, rx * (.15 + ph * .35), '#ffd8b0', 1); }
+      g.restore(); }
+    // крышка: при подъёме дальний край уходит вверх — сверху видна светящаяся щель
+    const gap = lift * ry * 1.1;
+    g.save(); g.translate(X, Y + jy);
+    if (lift > 0) { const hg = g.createRadialGradient(0, -ry * .5, 0, 0, -ry * .5, rx); hg.addColorStop(0, '#fff4d0'); hg.addColorStop(.6, '#ffc870'); hg.addColorStop(1, '#ff9a40'); g.fillStyle = hg; g.beginPath(); g.ellipse(0, 0, rx * .99, ry * .99, 0, 0, 7); g.fill(); }
+    g.translate(0, gap * .55); g.scale(1, (ry - gap * .45) / rx);
+    const pg = g.createLinearGradient(-rx, -rx, rx, rx); pg.addColorStop(0, '#4a4650'); pg.addColorStop(.5, '#2e2c36'); pg.addColorStop(1, '#1c1b22'); g.fillStyle = pg; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.fill();
+    if (lift > 0) { g.strokeStyle = 'rgba(255,200,120,.9)'; g.lineWidth = rx * .035; g.beginPath(); g.arc(0, 0, rx * .99, Math.PI * 1.05, Math.PI * 1.95); g.stroke(); }
+    g.lineWidth = rx * .04; g.strokeStyle = '#0e0d12'; g.beginPath(); g.arc(0, 0, rx, 0, 7); g.stroke();
+    g.strokeStyle = 'rgba(160,150,170,.25)'; g.lineWidth = rx * .025; for (let k = 1; k <= 3; k++) { g.beginPath(); g.arc(0, 0, rx * k * .24, 0, 7); g.stroke(); }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; g.fillStyle = '#5a5662'; g.beginPath(); g.arc(Math.cos(a) * rx * .86, Math.sin(a) * rx * .86, rx * .03, 0, 7); g.fill(); }
+    // цифра «3» краской
+    g.save(); g.scale(1, 1); g.fillStyle = 'rgba(200,70,50,.85)'; g.font = `900 ${rx * .9}px Osw, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${rx * .7}px Osw, sans-serif`; g.fillText('3', 0, rx * .05); g.restore();
+    // подсветка закатом по кромке
+    g.strokeStyle = 'rgba(255,170,120,.35)'; g.lineWidth = rx * .03; g.beginPath(); g.arc(0, 0, rx * .97, -2.2, -.4); g.stroke();
+    g.restore();
+    // снег на крышке: остаётся там, где не смели
+    const cl = o.clear ?? 1; if (cl < 1) { const r = rng(41); g.save(); g.translate(X, Y + jy); g.scale(1, ry / rx);
+      for (let i = 0; i < 70; i++) { const a = r() * 6.283, rr = Math.sqrt(r()) * rx * 1.05, px = Math.cos(a) * rr, py = Math.sin(a) * rr; if ((px / rx + 1) / 2 < cl * 1.15 - .1) continue; g.fillStyle = rgb(mix(Z.snow, Z.snowLit, r() * .7), .95); g.beginPath(); g.arc(px, py, rx * (.12 + r() * .18), 0, 7); g.fill(); }
+      g.restore(); }
+    // снег подпрыгивает при ударах снизу
+    if (o.jolt > .05) { const r = rng(Math.floor(t * 3)); for (let i = 0; i < 26; i++) { const a = r() * 6.283, rr = rx * (.6 + r() * .6); g.fillStyle = `rgba(235,225,240,${o.jolt})`; g.beginPath(); g.arc(X + Math.cos(a) * rr, Y + Math.sin(a) * rr * ry / rx - o.jolt * 40 * r(), 3 + r() * 4, 0, 7); g.fill(); } }
+    return { X, Y, rx, ry, gap };
+  }
+  function cross(st, x, d, L) {   // деревянный крест-веха, полузанесённый
+    const [X, Y, s] = st.P(x, 0, d), h = 1.6 * s, w = .07 * s;
+    g.fillStyle = '#2a1e1a'; g.fillRect(X - w / 2, Y - h, w, h); g.fillRect(X - h * .28, Y - h * .78, h * .56, w * .9);
+    g.fillStyle = 'rgba(255,170,110,.5)'; g.fillRect(X + w * .1, Y - h, w * .35, h); g.fillRect(X - h * .28, Y - h * .78, h * .56, w * .3);
+    g.fillStyle = rgb(Z.snowLit, .9); g.beginPath(); g.ellipse(X, Y - h, w * .9, w * .35, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(X, Y, w * 4, w * 1.2, 0, Math.PI, 0); g.fill();
+    g.save(); g.globalAlpha = .35; g.fillStyle = Z.snowSh; g.beginPath(); g.moveTo(X, Y); g.lineTo(X - h * 1.6, Y + h * .08); g.lineTo(X - h * 1.6, Y + h * .12); g.closePath(); g.fill(); g.restore();
+  }
+  // ======== 3. колонна уходит за перевал, фонари гаснут один за другим ========
+  SHOTS.away = (() => { const get = lazy('away', () => plainWorld({ x: 0, y: 1.6, z: 0, F: 1400, tilt: -120 }, { sunU: .55 }));
+    return (u, d, t) => { const st = get(), list = [], L3 = LN(3);
+      const N = 16, ta = L3.start + .4, tb = L3.end - .2;
+      list.push({ d: 3.2, fn: () => leva.draw(g, st, -.9, 0, 3.2, { view: 'back', pose: 'stand' }, LZ(), { shadow: { squash: .5, skew: -1.4, k: .4, blur: 4 } }) });
+      st.draw(g, { z: u * .1 }, list);
+      for (let i = 0; i < N; i++) { const k = i / (N - 1), dd = lerp(26, 420, k * k), x = lerp(-1, 30, k) + Math.sin(i * 1.7) * 1.5, y = lerp(0, 40, Math.pow(k, 1.8));
+        const off = ta + (1 - k) * (tb - ta) * 0;   // гаснут от дальних к ближним
+        const tk = lerp(ta, tb, i === 0 ? 1 : 1 - k), on = t < tk ? 1 : Math.max(0, 1 - (t - tk) * 5);
+        const [X, Y, s] = st.P(x, y, dd); g.fillStyle = 'rgba(14,12,30,.85)'; g.fillRect(X - s * .12, Y - s * 1.7, s * .24, s * 1.7);
+        if (on > 0) lanternGlow(X + s * .2, Y - s * .9, Math.max(8, s * .35), t, on, i); }
+      const [bx, by, bs] = st.P(-.9, 1.4, 3.2); breath(g, t, bx, by, bs, { dx: .3, per: 2.4 });
+      snowfall(g, t, { n: 60, big: 5, a: .5, wind: .8, speed: .5, seed: 87, col: '255,225,205' });
+      return { sun: [.55, .38], rays: .5, bloom: .7, grade: 'dusk' }; };
+  })();
+  // ======== 4. один у креста, закат уползает ========
+  SHOTS.alone = (() => { const get = lazy('alone', () => plainWorld({ x: 0, y: 2.6, z: 0, F: 1400, tilt: -60 }, { sunU: .8, sunR: 60 }));
+    return (u, d, t) => { const st = get(), list = [];
+      list.push({ d: 14, fn: () => { cross(st, 1.2, 14.2); leva.draw(g, st, .2, 0, 14, { view: 'side', pose: 'stand', scarf: .8 }, LZ({ rimW: 4 }), { shadow: { squash: .45, skew: -1.6, k: .4, blur: 3 } }); } });
+      st.draw(g, { z: u * .35, y: 2.6 - u * .03 }, list);
+      snowfall(g, t, { n: 50, big: 4, a: .45, wind: 1, speed: .5, seed: 88, col: '255,225,205' });
+      return { sun: [.8, .42], rays: .65, bloom: .7, grade: 'dusk' }; };
+  })();
+  // мир люка: камера смотрит вниз на снег у креста
+  const HW = lazy('hatchW', () => plainWorld({ x: 0, y: 1.25, z: 0, F: 1400, tilt: -120 }, { sunU: .9, bands: [[600, 21], [60, 23], [14, 24], [4, 25], [2, 26]] }));
+  function snowOnHatchScene(st, t) { const [X, Y] = st.P(1.3, 0, 3.4); }
+  // ======== 5. люк под сугробом ========
+  SHOTS.hatch = (() => { return (u, d, t) => { const st = HW(), L5 = LN(5), k = ease((t - L5.start - .2) / 2.4);
+      st.draw(g, { z: u * .06 });
+      st.cam = Object.assign({ zoom: 1 }, st.cam0, { z: u * .06 });
+      const h = drawHatch(st, 0, 2.6, .62, t, { clear: k });
+      // варежка сметает снег
+      if (k < 1) { const a = t * 6, mx = h.X + lerp(-h.rx * 1.2, h.rx * 1.1, k) + Math.sin(a) * 30, my = h.Y + Math.cos(a) * 18; g.save(); g.translate(mx, my + 120); g.rotate(-.3); g.fillStyle = '#7a3a2a'; g.beginPath(); g.ellipse(0, 0, 110, 150, 0, 0, 7); g.fill(); g.lineWidth = 12; g.strokeStyle = '#15110c'; g.stroke(); g.fillStyle = '#e8e0d0'; g.fillRect(-110, 110, 220, 120); g.strokeRect(-110, 110, 220, 120); g.restore(); }
+      snowfall(g, t, { n: 70, big: 8, a: .55, wind: .9, speed: .5, seed: 89, col: '255,225,205' });
+      return { sun: [.95, -.1], rays: 0, bloom: .6, grade: 'dusk' }; };
+  })();
+  // ======== 6/9. стук: кулак в варежке; потом — удары снизу ========
+  SHOTS.knock = (() => { return (u, d, t, li) => { const st = HW(), n = li + 1;
+      const jm = jolt(t, KN.mine, 18), jt = jolt(t, KN.theirs, 10);
+      st.draw(g, { z: .35, x: Math.sin(t * 50) * jt * .01 });
+      st.cam = Object.assign({ zoom: 1 }, st.cam0, { z: .35 });
+      const h = drawHatch(st, 0, 2.6, .62, t, { clear: 1, jolt: jt });
+      // кулак: замах и удар
+      if (n === 6 || (n === 9 && t < KN.theirs[0] - .3)) {
+        let ph = 1; for (const k of KN.mine) { const dt = t - k; if (dt > -.22 && dt < .2) ph = Math.min(ph, dt < 0 ? -dt / .22 : dt / .2); }
+        if (n === 9) ph = 1 - .3 * Math.sin(t * 2);
+        const fx = h.X + 40, fy = h.Y - 40 - ph * 260;
+        g.save(); g.translate(fx, fy); g.rotate(.25); g.fillStyle = '#5a2a20'; g.fillRect(-90, 60, 180, 900); g.lineWidth = 12; g.strokeStyle = '#15110c'; g.strokeRect(-90, 60, 180, 900);
+        g.fillStyle = '#7a3a2a'; g.beginPath(); g.ellipse(0, 0, 120, 110, 0, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.ellipse(-95, -10, 36, 55, -.4, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = '#e8e0d0'; g.fillRect(-100, 80, 200, 80); g.strokeRect(-100, 80, 200, 80); g.restore();
+        if (jm > .3) { g.save(); g.globalAlpha = jm * .7; const r = rng(Math.floor(t * 9)); for (let i = 0; i < 14; i++) { g.fillStyle = '#e8e4f0'; g.beginPath(); g.arc(h.X + 40 + (r() - .5) * 260, h.Y - 40 - r() * 90 * jm, 3 + r() * 4, 0, 7); g.fill(); } g.restore(); }
+      }
+      // с каждым ответным ударом снизу — полоска тёплого света по кромке
+      if (jt > .05) { g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, h.X, h.Y, h.rx * 1.6, '#ffb060', jt * .35); g.restore(); }
+      snowfall(g, t, { n: 70, big: 8, a: .55, wind: .9, speed: .5, seed: 90, col: '255,225,205' });
+      return { sun: [.95, -.1], rays: 0, bloom: .6, grade: 'dusk' }; };
+  })();
+  // ======== 8/12. Лёва крупно ========
+  SHOTS.levaclose = (() => { const get = lazy('levaclose', () => plainWorld({ x: 0, y: 1.45, z: 0, F: 1400, tilt: 120 }, { sunU: .92, blurAt: d => d > 3 ? 5 : 0 }));
+    return (u, d, t, li) => { const st = get(), n = li + 1, warm = n >= 10, list = [];
+      list.push({ d: 1.35, fn: () => leva.draw(g, st, -.05, .3, 1.35, { view: 'front', pose: 'stand', frost: 1, eyes: warm ? 'wide' : 'dot', mouth: warm && Math.sin(t * 3) > .6 ? 'o' : 'line', scarf: .4 }, LZ({ rimK: 1.3, litK: warm ? .3 : .15 })) });
+      st.draw(g, { z: u * .05 }, list);
+      if (warm) { g.save(); g.globalCompositeOperation = 'soft-light'; glowDot(g, W / 2, H + 100, 1100, '#ffb060', .8); g.restore(); g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, W / 2, H + 200, 900, '#ff9a40', .25); g.restore(); }
+      else frost(t, .4 + u / d * .2);
+      const [fx, fy, fs] = st.P(-.05, 1.2, 1.35); breath(g, t, fx + 10, fy, fs, { dx: .5, per: 2.4 });
+      snowfall(g, t, { n: 70, big: 12, a: .5, wind: .7, speed: .5, seed: 91, col: '255,225,205' });
+      return { sun: [.92, .5], rays: .25, bloom: .7, grade: warm ? 'dusk' : 'night' }; };
+  })();
+  // ======== 10/11/13. люк приоткрыт на ладонь: тепло, хлеб, голос ========
+  function hatchOpen(u, d, t, n) {
+    const st = HW(), k = n === 10 ? ease((t - LN(10).start - .2) / 1.2) : 1;
+    st.draw(g, { z: .2 + u * .04 });
+    st.cam = Object.assign({ zoom: 1 }, st.cam0, { z: .2 + u * .04 });
+    // на 13-й реплике свет перекрывает чья-то большая тень
+    const dim = n === 13 ? .45 + .55 * (1 - ease((t - LN(13).start - .4) / 1.5)) : 1;
+    const h = drawHatch(st, 0, 2.6, .62, t, { clear: 1, lift: .22 * k, glow: dim });
+    // маленькие пальцы в щели (реплика 11)
+    if (n === 11 || n === 13) { const a = n === 11 ? ease((t - LN(11).start - .6) / .8) : 1 - ease((t - LN(13).start - .6) / .6);
+      if (a > 0) for (let i = 0; i < 4; i++) { const x = h.X - h.rx * .3 + i * h.rx * .17, y = h.Y - h.ry * .78; g.fillStyle = `rgba(232,208,188,${a})`; g.strokeStyle = `rgba(20,14,10,${a})`; g.lineWidth = 6; g.beginPath(); g.ellipse(x, y - h.rx * .06 * a, h.rx * .055, h.rx * .11 * a, 0, 0, 7); g.fill(); g.stroke(); } }
+    // Лёва на коленях слева, лицо в тёплом свете
+    const [X, Y, s] = st.P(-.62, 0, 2.3); contact(g, X, Y, s * .35, s * .08, .45); leva.screen(g, X, Y, s * 1.6, { view: 'side', pose: 'stand', frost: 1, eyes: 'wide', mouth: 'line' }, LZ({ dir: [1, -.6], rim: '#ffc070', rimK: 1.4, rimW: 9 }));
+    g.save(); g.globalCompositeOperation = 'soft-light'; glowDot(g, h.X, h.Y - 80, 700, '#ffb060', .7 * dim); g.restore();
+    snowfall(g, t, { n: 70, big: 8, a: .55, wind: .9, speed: .5, seed: 92, col: '255,225,205' });
+    return { sun: [.5, .55], rays: .35 * dim, bloom: .8, grade: 'dusk' };
+  }
+  SHOTS.hatchopen = (u, d, t, li) => hatchOpen(u, d, t, li + 1);
   // ======== выбор: Лёва между колонной (к закату) и местом люка ========
-  SHOTS.choicebg = (() => { const get = lazy('choicebg', () => plainWorld({ x: 4, y: 1.8, z: 0, F: 1400, tilt: -120 }, { sunU: .7 }));
+  SHOTS.choicebg = EP >= 6 ? ((u, d, t) => hatchOpen(u, d, t, 10)) : (() => { const get = lazy('choicebg', () => plainWorld({ x: 4, y: 1.8, z: 0, F: 1400, tilt: -120 }, { sunU: .7 }));
     return (u, d, t) => { const st = get(), list = []; column(st, t, list, LZ({ rimW: 3 }));
       list.push({ d: 3.2, fn: () => leva.draw(g, st, 2.6, 0, 3.2, { view: 'back', pose: 'stand' }, LZ(), { shadow: { squash: .5, skew: -1.4, k: .4, blur: 4 } }) });
       st.draw(g, { z: u * .1 }, list);
