@@ -4,7 +4,7 @@ import { W, H, clamp, lerp, sst, ease, rng, canvas, mix, rgb, shade, noise2, Sta
 import { drawHero, drawCreature, drawRealMom } from './chars.js';
 
 export function buildMama2D(TL) {
-  const LN = n => TL.lines[n - 1];
+  const LN = n => TL.lines[n - 1], EP = TL.number || 7;
   const wordT = (n, sub) => { const L = LN(n); const w = (L.words || []).find(w => w.w.toLowerCase().includes(sub)); return w ? w.t : L.start; };
   const out = canvas(W, H), g = out.getContext('2d');
   const hero = Puppet(drawHero, 600, 1400, 1.5, 1352), mom = Puppet(drawRealMom, 600, 1400, 1.68, 1362), it = Puppet(drawCreature, 600, 1400, 1.82, 1355);
@@ -108,6 +108,8 @@ export function buildMama2D(TL) {
   // ---------- SOS фонариком ----------
   // · · ·  — — —  · · · : включён ли фонарик в момент t (окно — реплика 12)
   function sosOn(t) {
+    if (EP >= 8) { const L = LN(4), off = wordT(5, 'погас'); if (t >= off) return 0; const k = 1.5, seq = [[0, .2], [.45, .2], [.9, .2], [1.7, .6], [2.6, .6], [3.5, .6], [4.6, .2], [5.2, .2], [5.8, .2]];
+      const p = ((t - L.start) % 7.5 + 7.5) % 7.5; for (const [a, d] of seq) if (p >= a * k * .8 && p < (a + d) * k * .8) return 1; return 0; }
     const L = LN(12), t0 = L.start + .05, words = (L.words || []).map(w => w.t);
     const seq = [[0, .16], [.32, .16], [.64, .16], [1.3, .5], [2.0, .5], [2.7, .5], [3.5, .16], [3.82, .16], [4.14, .16]];
     const span = Math.max(3.6, L.end - L.start - .2), k = span / 4.4;
@@ -192,6 +194,11 @@ export function buildMama2D(TL) {
       return { sun: [.5, .7], rays: .2, bloom: .6, grade: 'night' }; };
   })();
 
+  // ======== рассвет (серия 8, с реплики 11) ========
+  const DAWN0 = EP >= 8 ? LN(11).start : 1e9;
+  const dawnK = t => ease(clamp((t - DAWN0) / 4.5));
+  function dawn(t, horY = H * .45) { const k = dawnK(t); if (k <= 0) return 0;
+    g.save(); g.globalCompositeOperation = 'screen'; const e = clamp((horY + 260) / H, .05, 1), gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, `rgba(40,60,120,${.5 * k})`); gr.addColorStop(e * .6, `rgba(150,110,170,${.45 * k})`); gr.addColorStop(clamp(horY / H), `rgba(255,150,120,${.65 * k})`); gr.addColorStop(e, `rgba(255,160,130,${.12 * k})`); gr.addColorStop(1, `rgba(120,130,190,${.08 * k})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore(); return k; }
   // ======== крыша ========
   const MOON = [.78, .12];
   function roofWorld(o = {}) {
@@ -253,20 +260,20 @@ export function buildMama2D(TL) {
   // 5/8/13. мама и Тёма крупно: пар изо рта, город в боке
   SHOTS.roofmom = (() => { const get = lazy('roofmom', () => { const w = roofWorld({ cam: { y: 1.45, tilt: -40 } }); w.st.items.forEach(it => { if (it.c && it.d > 100) { const c2 = canvas(it.c.width, it.c.height), q = c2.getContext('2d'); q.filter = 'blur(6px)'; q.drawImage(it.c, 0, 0); it.c = c2; } }); return w; });
     return (u, d, t, li) => { const w = get(), st = w.st, n = li + 1;
-      const talking = [5, 8, 13].includes(n) && (t - LN(n).start) > .9 && Math.sin(t * 13) > -.1;
+      const talking = EP >= 8 ? (n === 6 && t > wordT(6, 'мы') - .05 && t < wordT(6, 'сказал') - .1 && Math.sin(t * 13) > -.1) : [5, 8, 13].includes(n) && (t - LN(n).start) > .9 && Math.sin(t * 13) > -.1;
       st.draw(g, { z: u * .08 });
       // размытые огни-боке
       const r = rng(91); g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 40; i++) { const x = r() * W, y = 700 + r() * 400, rr = 18 + r() * 40; glowDot(g, x, y, rr, r() < .7 ? '#ffb860' : '#9ab4ff', .25 + r() * .2); } g.restore();
-      const pale = n === 13 ? .6 : 0;
-      mom.draw(g, st, -.3, -.15, 1.75, { hands: 'hug', eyes: n === 13 ? 'past' : 'me', lips: 1, mouth: talking ? 'o' : 'line' }, LM({ dir: [1, -.6], rimK: 1 }), { flip: 1 });
-      hero.draw(g, st, .38, -.15, 1.9, { view: 'front', pose: 'frozen', eyes: n === 13 ? 'wide' : 'dot', mouth: n === 13 ? 'o' : 'tight', pale: .5 + pale * .3 }, LM({ dir: [1, -.6], rimK: 1 }));
+      const pale = n === 13 && EP === 7 ? .6 : 0, eyesM = EP >= 8 ? (n === 6 ? 'past' : 'me') : n === 13 ? 'past' : 'me';
+      mom.draw(g, st, -.3, -.15, 1.75, { hands: 'hug', eyes: eyesM, lips: 1, mouth: talking ? 'o' : 'line' }, LM({ dir: [1, -.6], rimK: 1 }), { flip: 1 });
+      hero.draw(g, st, .38, -.15, 1.9, { view: 'front', pose: 'frozen', eyes: (EP === 7 && n === 13) || (EP >= 8 && n === 10) ? 'wide' : 'dot', mouth: EP === 7 && n === 13 ? 'o' : 'tight', pale: .5 + pale * .3 }, LM({ dir: [1, -.6], rimK: 1 }));
       const [mx, my, ms] = st.P(-.3, 1.42, 1.75), [hx, hy, hs] = st.P(.38, 1.2, 1.9);
       breath(g, t, mx + 30, my, ms, { dx: .5, per: talking ? 1.2 : 2.6 }); breath(g, t, hx + 20, hy, hs, { dx: .4, per: 1.9, off: 1 });
       snowfall(g, t, { n: 160, big: 11, a: .85, wind: .3, seed: 65 });
       return { sun: [.78, .1], rays: .1, bloom: .5, grade: 'night', dof: [.5, .15] }; };
   })();
   // 6–7. дверь на чердак заперта изнутри; пять ударов
-  SHOTS.door = (() => { const get = lazy('door', () => roofWorld({ cam: { y: 1.4, tilt: -120 } }));
+  SHOTS.door = EP >= 8 ? ((u, d, t, li) => doorClose(u, d, t, li + 1)) : (() => { const get = lazy('door', () => roofWorld({ cam: { y: 1.4, tilt: -120 } }));
     return (u, d, t) => { const w = get(), st = w.st;
       const tk = wordT(7, 'постуч') + .25, knocks = [0, .42, .84, 1.26, 1.68].map(a => tk + a + .25);
       let jolt = 0; for (const k of knocks) if (t >= k) jolt = Math.max(jolt, Math.exp(-(t - k) * 14));
@@ -287,16 +294,17 @@ export function buildMama2D(TL) {
       st.draw(g, { z: u * 1.2 });
       // гасим: по очереди, сверху вниз змейкой
       const M = st.winK, wins = (st.wins || []).filter(q => q[4] > 0).sort((a, b) => (a[5] - b[5]) * 100 + (a[5] % 2 ? b[6] - a[6] : a[6] - b[6]));
-      const n = Math.floor(clamp((t - t0) / 3.6) * wins.length);
+      const n = EP >= 8 ? Math.floor((1 - clamp((t - t0) / 4.5)) * wins.length) : Math.floor(clamp((t - t0) / 3.6) * wins.length);
       const s = (60 - st.cam0.z) / (60 - u * 1.2), ox = W / 2 - M.w / 2 * s, oy = H / 2 + st.cam0.tilt - M.horizon * s;
       g.save(); g.setTransform(s, 0, 0, s, ox, oy);
       for (let i = 0; i < n; i++) { const [x, y, ww, hh] = wins[i]; const gr = g.createLinearGradient(x, y, x, y + hh); gr.addColorStop(0, '#26304a'); gr.addColorStop(1, '#0c111e'); g.fillStyle = gr; g.fillRect(x + 1, y + 1, ww - 2, hh - 2); }
-      if (n < wins.length && n > 0) { const [x, y, ww, hh] = wins[n]; g.globalCompositeOperation = 'lighter'; glowDot(g, x + ww / 2, y + hh / 2, ww * 1.5, '#ffd080', .4 * (1 - ((t - t0) * 6 % 1))); }
+      if (EP === 7 && n < wins.length && n > 0) { const [x, y, ww, hh] = wins[n]; g.globalCompositeOperation = 'lighter'; glowDot(g, x + ww / 2, y + hh / 2, ww * 1.5, '#ffd080', .4 * (1 - ((t - t0) * 6 % 1))); }
       g.restore();
       // передний план: парапет нашей крыши и затылок Тёмы
       g.fillStyle = '#2a2e3c'; g.fillRect(0, 1640, W, 400); g.fillStyle = N.snow; g.beginPath(); g.moveTo(0, 1650); for (let i = 0; i <= 20; i++) g.lineTo(i * W / 20, 1625 - Math.abs(Math.sin(i * 1.3)) * 18); g.lineTo(W, 1660); g.fill();
       hero.screen(g, 230, 2580, 1500, { view: 'back', pose: 'frozen' }, LM({ dir: [1, -1], rimK: .9, rim: '#ffd8a0' }));
-      snowfall(g, t, { n: 140, big: 9, a: .8, wind: .3, seed: 67 });
+      dawn(t, 700);
+      snowfall(g, t, { n: EP >= 8 ? 60 : 140, big: 9, a: .8, wind: .3, seed: 67 });
       return { sun: [.78, .1], rays: 0, bloom: .6, grade: 'night' }; };
   })();
   // 10. детские следы на снегу ведут к краю
@@ -331,21 +339,23 @@ export function buildMama2D(TL) {
       // пролёт: темнота между домами, свет из окон снизу
       st.plane(5, (q, M) => { const y = M.Y(-.05), gr = q.createLinearGradient(0, y, 0, M.h); gr.addColorStop(0, 'rgba(8,10,20,.0)'); gr.addColorStop(.1, 'rgba(8,10,20,.9)'); gr.addColorStop(1, '#05060c'); q.fillStyle = gr; q.fillRect(0, y, M.w, M.h - y); });
       return { st, cam }; });
-    return (u, d, t) => { const { st, cam } = get(), c = { z: u * .2 };
+    return (u, d, t) => { const { st, cam } = get(), c = { z: EP >= 8 && t < DAWN0 + 30 && t > DAWN0 ? 3.2 + ease(clamp(u / Math.max(d, 1))) * 2.6 : u * .2 }, zn = Math.max(2.2, c.z + .5);
       st.draw(g, c); st.cam = Object.assign({ zoom: 1 }, cam, c);
       // фонарик на соседней крыше
-      const [tx, ty, ts] = st.P(1.55, .62, 9.05); torchAt(tx, ty, ts * .1, t, sosOn(t));
-      { const [X, Y, s2] = st.P(1.75, -.05, 9.1); g.fillStyle = '#05060c'; g.beginPath(); g.ellipse(X, Y - s2 * .95, s2 * .17, s2 * .19, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(X - s2 * .22, Y); g.quadraticCurveTo(X - s2 * .24, Y - s2 * .7, X, Y - s2 * .78); g.quadraticCurveTo(X + s2 * .24, Y - s2 * .7, X + s2 * .22, Y); g.fill(); }
+      const [tx, ty, ts] = st.P(1.55, .62, 9.05); if (EP >= 8) { const [X, Y, s2] = st.P(.35, .02, 9.05), q2 = s2 * 2.4; g.save(); g.translate(X, Y - q2 * .05); g.rotate(.3); g.fillStyle = '#1a1c24'; g.fillRect(-q2 * .14, -q2 * .04, q2 * .28, q2 * .08); g.fillStyle = '#9aa0aa'; g.fillRect(q2 * .1, -q2 * .055, q2 * .06, q2 * .11); g.strokeStyle = '#05060c'; g.lineWidth = 3; g.strokeRect(-q2 * .14, -q2 * .04, q2 * .28, q2 * .08); g.restore();
+        g.fillStyle = '#c0392b'; g.strokeStyle = '#05060c'; g.lineWidth = 3; g.beginPath(); g.ellipse(X + q2 * .4, Y - q2 * .05, q2 * .1, q2 * .065, .4, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.ellipse(X + q2 * .31, Y - q2 * .09, q2 * .035, q2 * .045, -.3, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#f0e8e0'; g.fillRect(X + q2 * .45, Y - q2 * .09, q2 * .05, q2 * .08); } else torchAt(tx, ty, ts * .1, t, sosOn(t));
+      if (EP === 7) { const [X, Y, s2] = st.P(1.75, -.05, 9.1); g.fillStyle = '#05060c'; g.beginPath(); g.ellipse(X, Y - s2 * .95, s2 * .17, s2 * .19, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(X - s2 * .22, Y); g.quadraticCurveTo(X - s2 * .24, Y - s2 * .7, X, Y - s2 * .78); g.quadraticCurveTo(X + s2 * .24, Y - s2 * .7, X + s2 * .22, Y); g.fill(); }
       // доска: от нашего края (z=2) к соседнему (z=9)
-      const P = (x, y, z) => st.P(x, y, z); const pts = [P(-.2, 0, 2.2), P(.2, 0, 2.2), P(.2, 0, 9), P(-.2, 0, 9)];
+      const P = (x, y, z) => st.P(x, y, z); const pts = [P(-.2, 0, zn), P(.2, 0, zn), P(.2, 0, 9), P(-.2, 0, 9)];
       g.fillStyle = '#5a4634'; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill();
-      g.fillStyle = 'rgba(235,242,255,.85)'; const sn = [P(-.18, .02, 2.2), P(.1, .02, 2.2), P(.12, .02, 9), P(-.16, .02, 9)]; g.beginPath(); sn.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill();
-      g.fillStyle = '#2c2218'; const sd = [P(-.2, 0, 2.2), P(-.2, -.05, 2.2), P(-.2, -.05, 9), P(-.2, 0, 9)]; g.beginPath(); sd.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill();
+      g.fillStyle = 'rgba(235,242,255,.85)'; const sn = [P(-.18, .02, zn), P(.1, .02, zn), P(.12, .02, 9), P(-.16, .02, 9)]; g.beginPath(); sn.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill();
+      g.fillStyle = '#2c2218'; const sd = [P(-.2, 0, zn), P(-.2, -.05, zn), P(-.2, -.05, 9), P(-.2, 0, 9)]; g.beginPath(); sd.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill();
       // наш парапет на переднем плане
-      const [, py] = P(0, 0, 2.2); g.fillStyle = '#2a2e3c'; g.fillRect(0, py, W, H - py); g.fillStyle = N.snow; g.beginPath(); g.moveTo(0, py + 4); for (let i = 0; i <= 24; i++) g.lineTo(i * W / 24, py - 10 - Math.abs(Math.sin(i * 1.9)) * 14); g.lineTo(W, py + 4); g.fill();
-      const r = rng(5); for (let i = 0; i < 26; i++) { const x = W * .3 + r() * W * .4, y = py + 40 + r() * 400; g.fillStyle = 'rgba(60,70,100,.5)'; g.beginPath(); g.ellipse(x, y, 10, 22, 0, 0, 7); g.fill(); }
-      snowfall(g, t, { n: 200, big: 9, a: .8, wind: .3, seed: 69 });
-      return { sun: [.2, .2], rays: 0, bloom: .65, grade: 'night' }; };
+      const [, py] = P(0, 0, zn); if (zn <= 2.2) { g.fillStyle = '#2a2e3c'; g.fillRect(0, py, W, H - py); g.fillStyle = N.snow; g.beginPath(); g.moveTo(0, py + 4); for (let i = 0; i <= 24; i++) g.lineTo(i * W / 24, py - 10 - Math.abs(Math.sin(i * 1.9)) * 14); g.lineTo(W, py + 4); g.fill();
+      const r = rng(5); for (let i = 0; i < 26; i++) { const x = W * .3 + r() * W * .4, y = py + 40 + r() * 400; g.fillStyle = 'rgba(60,70,100,.5)'; g.beginPath(); g.ellipse(x, y, 10, 22, 0, 0, 7); g.fill(); } }
+      const dk = dawn(t, 600);
+      snowfall(g, t, { n: EP >= 8 ? 70 : 200, big: 9, a: .8, wind: .3, seed: 69 });
+      return { sun: [.2, .2], rays: 0, bloom: .65, grade: dk > .3 ? 'dusk' : 'night' }; };
   })();
   // 12. крупно: фонарик мигает SOS, за ним — маленький силуэт
   SHOTS.torch = (() => { const get = lazy('torch', () => { const cam = { x: 1.6, y: 1.0, z: 0, F: 3200, tilt: 220 }, st = Stage(cam);
@@ -357,7 +367,7 @@ export function buildMama2D(TL) {
       st.draw(g, c); st.cam = Object.assign({ zoom: 1 }, cam, c); const on = sosOn(t);
       // маленькая фигура за парапетом — тёмный силуэт в капюшоне
       const [X, Y, s] = st.P(1.6, -.25, 9);
-      g.save(); g.fillStyle = '#06070d'; g.beginPath(); g.ellipse(X, Y - s * 1.15, s * .24, s * .27, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(X - s * .3, Y); g.quadraticCurveTo(X - s * .32, Y - s * .85, X, Y - s * .95); g.quadraticCurveTo(X + s * .32, Y - s * .85, X + s * .3, Y); g.fill(); g.restore();
+      g.save(); if (EP >= 8 && t > wordT(5, 'погас')) g.globalAlpha = .25; g.fillStyle = '#06070d'; g.beginPath(); g.ellipse(X, Y - s * 1.15, s * .24, s * .27, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(X - s * .3, Y); g.quadraticCurveTo(X - s * .32, Y - s * .85, X, Y - s * .95); g.quadraticCurveTo(X + s * .32, Y - s * .85, X + s * .3, Y); g.fill(); g.restore();
       if (on) { g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, X - s * .18, Y - s * 1.1, s * .5, '#ffe8c0', .3); g.restore(); }
       const [tx, ty] = st.P(1.4, .55, 9.0); torchAt(tx, ty, s * .05, t, on);
       // рука с фонариком
@@ -365,7 +375,104 @@ export function buildMama2D(TL) {
       snowfall(g, t, { n: 120, big: 14, a: .7, wind: .2, seed: 70 });
       return { sun: [.5, .5], rays: on ? .35 : 0, bloom: on ? 1.1 : .5, grade: 'night' }; };
   })();
-  SHOTS.choicebg = (u, d, t) => SHOTS.plank(u * .3, d, t);
+
+  // ======================= СЕРИЯ 8: держать дверь до утра =======================
+  // 1/3/7. мы стоим, упёршись спинами в дверь будки
+  SHOTS.hold = (() => { const get = lazy('hold', () => roofWorld({ cam: { y: 1.35, tilt: -60 } }));
+    return (u, d, t, li) => { const w = get(), st = w.st, n = li + 1, cold = n === 7;
+      const cam = { z: u * .06, x: -.1 };
+      st.draw(g, cam); w.roof.draw(g, Object.assign({}, w.cam, cam), { step: 2 }); parapet(st, cam, 20);
+      st.cam = Object.assign({ zoom: 1 }, w.cam, cam);
+      roofProps(st, cam, t, { hut: [0, 3.55], bulb: .55 + .1 * Math.sin(t * 7) });
+      mom.draw(g, st, -.42, 0, 3.0, { hands: cold ? 'hug' : 'none', eyes: cold ? 'me' : 'past', lips: 1 }, LM({ dir: [1, -.6], rim: '#ffe0a0', rimK: 1 }), { contact: .5, flip: cold ? 1 : 0 });
+      hero.draw(g, st, .42, 0, 3.0, { view: 'front', pose: 'frozen', eyes: n === 3 ? 'wide' : 'dot', mouth: 'tight', pale: .4 + (cold ? .4 : 0) }, LM({ dir: [1, -.6], rim: '#ffe0a0', rimK: 1 }), { contact: .5 });
+      const [mx, my, ms] = st.P(-.42, 1.45, 3.0), [hx, hy, hs] = st.P(.42, 1.25, 3.0);
+      if (cold) { const k = Math.floor((t - LN(7).start) / .55); breath(g, t, mx + 20, my, ms, { dx: .5, per: 1.1 }); }
+      else breath(g, t, mx + 20, my, ms, { dx: .5, per: 2.6 });
+      breath(g, t, hx + 10, hy, hs, { dx: .4, per: 1.9, off: 1 });
+      // иней по краям — к трём часам ночи
+      if (cold) { g.save(); const vg = g.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, H * .7); vg.addColorStop(0, 'rgba(200,215,255,0)'); vg.addColorStop(1, 'rgba(200,215,255,.3)'); g.fillStyle = vg; g.fillRect(0, 0, W, H); g.restore(); }
+      snowfall(g, t, { n: 200, big: 9, a: .8, wind: .3, seed: 160 + n });
+      return { sun: [.5, .3], rays: 0, bloom: .55, grade: 'night', dof: [.6, .12] }; };
+  })();
+  // железная дверь крупно (общая для ручки и для голоса)
+  const DOORC = lazy('doorC', () => { const c = canvas(W, H), q = c.getContext('2d'), r = rng(301), Nz = noise2(302);
+    q.fillStyle = '#4a3c38'; q.fillRect(0, 0, W, H); q.strokeStyle = 'rgba(20,14,14,.45)'; q.lineWidth = 4; for (let y = 0; y < H; y += 60) { q.beginPath(); q.moveTo(0, y); q.lineTo(W, y); q.stroke(); for (let x = (y / 60 % 2) * 60; x < W; x += 120) { q.beginPath(); q.moveTo(x, y); q.lineTo(x, y + 60); q.stroke(); } }
+    const dx = 170, dw = 740; const gr = q.createLinearGradient(dx, 0, dx + dw, 0); gr.addColorStop(0, '#3a4252'); gr.addColorStop(.5, '#2c3240'); gr.addColorStop(1, '#1e232e'); q.fillStyle = gr; q.fillRect(dx, 0, dw, H - 60);
+    const im = q.getImageData(dx, 0, dw, H - 60), D = im.data; for (let y = 0; y < H - 60; y++) for (let x = 0; x < dw; x++) { const i = (y * dw + x) * 4, n = Nz.fbm(x / 90, y / 90, 4) - .5; D[i] += n * 40 + (r() - .5) * 8; D[i + 1] += n * 34; D[i + 2] += n * 30; } q.putImageData(im, dx, 0);
+    q.strokeStyle = '#0e1016'; q.lineWidth = 14; q.strokeRect(dx, -10, dw, H - 50);
+    for (const y of [300, 1300]) { q.fillStyle = '#1a1e28'; q.fillRect(dx + 20, y, dw - 40, 26); for (let x = dx + 50; x < dx + dw - 30; x += 90) { q.fillStyle = '#6a7080'; q.beginPath(); q.arc(x, y + 13, 7, 0, 7); q.fill(); } }
+    // иней по краям двери
+    for (let i = 0; i < 900; i++) { const e = r(), x = e < .5 ? dx + r() * 60 : dx + dw - r() * 60, y = r() * H; q.fillStyle = `rgba(220,232,255,${r() * .5})`; q.fillRect(x, y, 2 + r() * 3, 2 + r() * 3); }
+    q.fillStyle = '#cad6ea'; q.fillRect(0, H - 70, W, 70);
+    return c; });
+  function doorBase(t, light) { g.drawImage(DOORC(), 0, 0);
+    // полоска света под дверью — изнутри что-то есть
+    if (light > 0) { g.save(); g.globalCompositeOperation = 'lighter'; const lg = g.createLinearGradient(0, H - 90, 0, H - 40); lg.addColorStop(0, 'rgba(255,190,110,0)'); lg.addColorStop(.6, `rgba(255,190,110,${.7 * light})`); lg.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = lg; g.fillRect(170, H - 90, 740, 50); glowDot(g, 540, H - 65, 500, '#ffb060', .25 * light); g.restore(); } }
+  function lever(cx, cy, a) { g.save(); g.translate(cx, cy); g.scale(-1, 1); a = -a; g.fillStyle = '#20242e'; g.fillRect(-40, -110, 80, 220); g.strokeStyle = '#0b0d14'; g.lineWidth = 8; g.strokeRect(-40, -110, 80, 220); g.fillStyle = '#0b0d14'; g.beginPath(); g.arc(0, 60, 14, 0, 7); g.fill();
+    g.rotate(a); g.fillStyle = '#8a909c'; g.beginPath(); g.roundRect(-20, -22, 300, 44, 20); g.fill(); g.lineWidth = 8; g.stroke(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, -16, 270, 8);
+    g.fillStyle = 'rgba(230,240,255,.8)'; for (let i = 0; i < 8; i++) g.fillRect(30 + i * 30, -24, 8, 6); g.restore(); }
+  // 2. ручка поворачивается: вниз — и обратно
+  SHOTS.handle = (u, d, t) => { const a0 = wordT(2, 'медлен'), a1 = wordT(2, 'вниз'), a2 = wordT(2, 'обратн');
+    const down = t < a1 ? ease(clamp((t - a0) / (a1 - a0 + .3))) * .35 : t < a2 ? .35 + ease(clamp((t - a1) / .6)) * .35 : .7 * (1 - ease(clamp((t - a2) / .8)));
+    const z = 1.25 + u * .03; g.save(); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2 - 120, -H / 2 + 60);
+    doorBase(t, .3); lever(820, 940, down); g.restore();
+    // наши спины: тень на двери слева
+    snowfall(g, t, { n: 120, big: 12, a: .75, wind: .3, seed: 170 });
+    return { sun: [.5, .5], rays: 0, bloom: .55, grade: 'night', dof: [.5, .1] }; };
+  // 8/9. за дверью говорят моим голосом: полоска света дрожит в такт
+  function doorClose(u, d, t, n) {
+    const L = LN(n), speaking = n === 9 || t > wordT(8, 'голос') - .2;
+    const v = speaking ? .45 + .55 * Math.abs(Math.sin(t * 9) * Math.sin(t * 5.7)) : .15;
+    const z = 1.05 + (n === 9 ? (t - LN(9).start) * .03 : u * .02); g.save(); g.translate(W / 2, H); g.scale(z, z); g.translate(-W / 2, -H);
+    doorBase(t, v); lever(820, 940, 0);
+    // снег под дверью чуть шевелится от тёплого дыхания изнутри
+    if (speaking) { const r = rng(Math.floor(t * 8)); for (let i = 0; i < 20; i++) { g.fillStyle = 'rgba(240,244,255,.7)'; g.beginPath(); g.arc(200 + r() * 680, H - 72 - r() * 20 * v, 3 + r() * 3, 0, 7); g.fill(); } }
+    g.restore();
+    snowfall(g, t, { n: 140, big: 12, a: .75, wind: .3, seed: 171 + n });
+    return { sun: [.5, .95], rays: .25 * v, bloom: .6 + .3 * v, grade: 'night', dof: [.6, .1] };
+  }
+  // 11. рассвет над городом
+  SHOTS.dawn = (() => { const get = lazy('dawnW', () => roofWorld({ cam: { y: 1.45, tilt: 40 } }));
+    return (u, d, t) => { const w = get(), st = w.st, cam = { z: u * .15 };
+      st.draw(g, cam); w.roof.draw(g, Object.assign({}, w.cam, cam), { step: 2 }); parapet(st, cam, 20); st.cam = Object.assign({ zoom: 1 }, w.cam, cam);
+      const k = dawn(t, H / 2 + 40);
+      // полоса зари у горизонта
+      g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, W * .7, H / 2 + 40, 900, '#ff9a70', .45 * k); g.restore();
+      mom.draw(g, st, -.6, 0, 4.2, { hands: 'none', eyes: 'past', lips: 1 }, LM({ dir: [1, -.3], rim: '#ffc8a0', rimK: 1 + k }), { contact: .5 });
+      hero.draw(g, st, .2, 0, 4.0, { view: 'front', pose: 'frozen', eyes: 'dot', mouth: 'line', pale: .5 }, LM({ dir: [1, -.3], rim: '#ffc8a0', rimK: 1 + k }), { contact: .5 });
+      snowfall(g, t, { n: 90, big: 8, a: .7, wind: .3, seed: 172 });
+      return { sun: [.7, .48], rays: .4 * k, bloom: .6, grade: k > .4 ? 'dusk' : 'night' }; };
+  })();
+  // 14. руки крупно: мамины пальцы — слишком тёплые
+  SHOTS.hands = (() => { const get = lazy('handsBg', () => { const w = roofWorld({ cam: { y: 1.3, tilt: 0 } }); return w; });
+    return (u, d, t) => { const w = get(), st = w.st; st.draw(g, { z: 0 });
+      g.save(); g.filter = 'blur(14px)'; g.drawImage(out, 0, 0); g.restore(); dawn(t, H / 2);
+      const k = ease(clamp((t - LN(14).start - .2) / 1.2)), INK = '#0b0d14', z = 1 + u * .02;
+      g.save(); g.translate(W / 2, H * .55); g.scale(z, z);
+      // рукав Тёмы снизу-справа (серое худи), рука — бледная
+      g.save(); g.rotate(-.5); g.fillStyle = '#4a4f5c'; g.fillRect(80, 120, 260, 900); g.lineWidth = 14; g.strokeStyle = INK; g.strokeRect(80, 120, 260, 900); g.fillStyle = '#3c404b'; g.fillRect(80, 120, 260, 60); g.restore();
+      // мамин рукав сверху-слева (полосатый халат)
+      const mx = lerp(-700, -330, k); g.save(); g.rotate(.45); g.fillStyle = '#6a8fa8'; g.fillRect(mx - 900, -160, 900, 240); g.fillStyle = '#557a93'; for (let x = mx - 900; x < mx; x += 60) g.fillRect(x, -160, 22, 240); g.lineWidth = 14; g.strokeStyle = INK; g.strokeRect(mx - 900, -160, 900, 240); g.restore();
+      // ладони: его — снизу, её — накрывает сверху
+      const hand = (x, y, r, col, ang) => { g.save(); g.translate(x, y); g.rotate(ang); g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, r, r * .8, 0, 0, 7); g.fill(); g.lineWidth = 12; g.strokeStyle = INK; g.stroke();
+        for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(-r * .55 + i * r * .37, -r * .95, r * .16, r * .42, 0, 0, 7); g.fill(); g.stroke(); } g.restore(); };
+      hand(150, 90, 130, '#e9e4dc', -.4);
+      const hx = lerp(-260, -40, k), hy = lerp(-300, -70, k);
+      // тёплое свечение — не по-человечески тёплое
+      const pulse = .6 + .4 * Math.sin(t * 2.2);
+      g.save(); g.globalCompositeOperation = 'soft-light'; glowDot(g, hx, hy, 420, '#ff6a30', .7 * k * pulse); g.restore();
+      hand(hx, hy, 140, '#f0c8b4', .6);
+      g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, hx, hy, 220, '#ff5a20', .12 * k * pulse); g.restore();
+      // снежинки на её пальцах тают и стекают каплями
+      const r = rng(9); for (let i = 0; i < 8; i++) { const ph = ((t * .5 + r()) % 1); g.fillStyle = `rgba(200,225,255,${(1 - ph) * .8 * k})`; g.beginPath(); g.ellipse(hx - 100 + r() * 200, hy - 60 + r() * 80 + ph * 120, 6, 9 + ph * 6, 0, 0, 7); g.fill(); }
+      g.restore();
+      // пар поднимается от её руки
+      g.save(); g.globalAlpha = .5 * k; breath(g, t, W / 2 - 60, H * .5, 600, { dx: 0, per: 1.6 }); g.restore();
+      snowfall(g, t, { n: 70, big: 14, a: .6, wind: .2, seed: 173 });
+      return { sun: [.5, .55], rays: .15, bloom: .65, grade: 'dusk', dof: [.55, .25] }; };
+  })();
+  SHOTS.choicebg = (u, d, t) => SHOTS.plank(u * .3, d, EP >= 8 ? Math.max(t, DAWN0 + 9) : t);
 
   return { list: Object.keys(SHOTS), has: n => n in SHOTS,
     draw(name, info) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
