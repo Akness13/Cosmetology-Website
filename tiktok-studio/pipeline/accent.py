@@ -92,6 +92,11 @@ def accent_words(words, fixes):
     return res
 
 
+def phrase_fix(s):
+    """Ударения, которые падают не на само слово: «не́ было», «не́ был», «не́ были» (но «не была́»)."""
+    return re.sub(r"\b([Нн])е(\s+)бы\u0301?л(о|и)?\b", lambda m: m.group(1) + "е\u0301" + m.group(2) + "был" + (m.group(3) or ""), s)
+
+
 def prepare(ep, show=False):
     path = os.path.join(ep, "script.json")
     cfg = json.load(open(path, encoding="utf-8"))
@@ -102,7 +107,7 @@ def prepare(ep, show=False):
         words = [clean_token(t) for t in toks]
         say = accent_words(words, fixes)
         assert len(say) == len(toks)
-        L["say"] = " ".join(say)
+        L["say"] = phrase_fix(" ".join(say))
         if show: print(L["say"])
     for w in WARN: print("  ! ё:", w)
     WARN.clear()
