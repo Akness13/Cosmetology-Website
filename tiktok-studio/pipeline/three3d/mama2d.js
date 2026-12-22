@@ -606,9 +606,6 @@ export function buildMama2D(TL) {
     g.restore();
     // холод снизу: синяя полоса и иней, растущий от порога
     g.save(); g.globalCompositeOperation = 'lighter'; const cg = g.createLinearGradient(0, H - 60, 0, H - 30); cg.addColorStop(0, 'rgba(120,160,255,0)'); cg.addColorStop(.6, `rgba(150,190,255,${.6 * frostK})`); cg.addColorStop(1, 'rgba(120,160,255,0)'); g.fillStyle = cg; g.fillRect(190, H - 60, 700, 30); g.restore();
-    const r = rng(421); g.save(); g.strokeStyle = 'rgba(225,238,255,.7)'; g.lineCap = 'round';
-    const br = (x, y, a, Lb, dep) => { if (dep <= 0 || Lb < 4) return; const x2 = x + Math.cos(a) * Lb, y2 = y + Math.sin(a) * Lb; g.lineWidth = dep * .8; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); br(x2, y2, a + .5, Lb * .6, dep - 1); br(x2, y2, a - .5, Lb * .6, dep - 1); br(x2, y2, a + (r() - .5) * .2, Lb * .7, dep - 1); };
-    for (let i = 0; i < 9; i++) br(220 + i * 80, H - 50, -1.57 + (r() - .5) * .8, 90 * frostK * (.6 + r() * .6), 5); g.restore();
     return j; }
   SHOTS.entry = (u, d, t) => { const z = 1.02 + u * .015; g.save(); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2);
     const j = doorIn(t, .3 + .7 * clamp(u / 4)); g.restore();
