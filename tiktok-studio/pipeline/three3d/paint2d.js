@@ -75,7 +75,7 @@ function buf(i, w, h) { const c = BUF[i]; if (c.width < w || c.height < h) { c.w
 // L: {dir:[dx,dy] на солнце (экран), rim:'#fff3d0', rimK, amb:'#..', ambK, shadowK, bounce:'#..'}
 export function litSprite(g, bx, by, bw, bh, paint, L, sh = null) {
   bx = Math.floor(bx); by = Math.floor(by); bw = Math.ceil(bw); bh = Math.ceil(bh);
-  if (bx > W + 50 || by > H + 50 || bx + bw < -50 || by + bh < -50 || bw < 2 || bh < 2) return;
+  if (bx > W + 50 || by > H + 50 || bx + bw < -50 || by + bh < -50 || bw < 2 || bh < 2 || bw > W * 5 || bh > H * 5) return;
   const pad = 40, w = bw + pad * 2, h = bh + pad * 2;
   const [c0, g0] = buf(0, w, h); g0.translate(pad - bx, pad - by); paint(g0); g0.setTransform(1, 0, 0, 1, 0, 0);
   // падающая тень (силуэт, сплющенный и скошенный по земле)

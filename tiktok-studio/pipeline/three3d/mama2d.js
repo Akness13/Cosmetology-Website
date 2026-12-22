@@ -1,7 +1,7 @@
 // «Мама дома», серия 7+: рисованный 2D-мир — ночной зимний город, панельные девятиэтажки, крыша.
 import { W, H, clamp, lerp, sst, ease, rng, canvas, mix, rgb, shade, noise2, Stage, litSprite, contact,
   Puppet, snowfall, breath, glowDot, Ground7 } from './paint2d.js';
-import { drawHero, drawCreature, drawRealMom } from './chars.js';
+import { drawHero, drawCreature, drawRealMom, drawCoat } from './chars.js';
 
 export function buildMama2D(TL) {
   const LN = n => TL.lines[n - 1], EP = TL.number || 7;
@@ -195,7 +195,7 @@ export function buildMama2D(TL) {
   })();
 
   // ======== рассвет (серия 8, с реплики 11) ========
-  const DAWN0 = EP >= 8 ? LN(11).start : 1e9;
+  const DAWN0 = EP >= 9 ? -100 : EP >= 8 ? LN(11).start : 1e9;
   const dawnK = t => ease(clamp((t - DAWN0) / 4.5));
   function dawn(t, horY = H * .45) { const k = dawnK(t); if (k <= 0) return 0;
     g.save(); g.globalCompositeOperation = 'screen'; const e = clamp((horY + 260) / H, .05, 1), gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, `rgba(40,60,120,${.5 * k})`); gr.addColorStop(e * .6, `rgba(150,110,170,${.45 * k})`); gr.addColorStop(clamp(horY / H), `rgba(255,150,120,${.65 * k})`); gr.addColorStop(e, `rgba(255,160,130,${.12 * k})`); gr.addColorStop(1, `rgba(120,130,190,${.08 * k})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore(); return k; }
@@ -236,9 +236,13 @@ export function buildMama2D(TL) {
     g.fillStyle = '#4a3c38'; g.fillRect(X - w / 2, Y - h, w, h); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(X + w * .2, Y - h, w * .3, h);
     g.strokeStyle = 'rgba(20,14,14,.4)'; g.lineWidth = Math.max(1, s * .015); for (let y = Y - h; y < Y; y += s * .12) { g.beginPath(); g.moveTo(X - w / 2, y); g.lineTo(X + w / 2, y); g.stroke(); }
     const dx = X - w * .28 + jolt * s * .02, dw = w * .42, dh = h * .78;
-    g.fillStyle = '#2c3240'; g.fillRect(dx, Y - dh, dw, dh); g.strokeStyle = '#11141c'; g.lineWidth = Math.max(1, s * .04); g.strokeRect(dx, Y - dh, dw, dh);
+    if (o.open) { const ig = g.createLinearGradient(0, Y - dh, 0, Y); ig.addColorStop(0, '#6a3a20'); ig.addColorStop(1, '#ffc070'); g.fillStyle = ig; g.fillRect(dx, Y - dh, dw, dh);
+      g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, dx + dw / 2, Y - dh * .3, dw * 1.6, '#ffb060', .35); g.restore();
+      g.fillStyle = '#2c3240'; g.beginPath(); g.moveTo(dx, Y - dh); g.lineTo(dx - dw * .35, Y - dh * 1.04); g.lineTo(dx - dw * .35, Y + dh * .03); g.lineTo(dx, Y); g.closePath(); g.fill(); g.strokeStyle = '#11141c'; g.lineWidth = Math.max(1, s * .04); g.stroke(); g.strokeRect(dx, Y - dh, dw, dh);
+      const lg = g.createLinearGradient(0, Y, 0, Y + dh * .5); lg.addColorStop(0, 'rgba(255,190,110,.55)'); lg.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = lg; g.beginPath(); g.moveTo(dx, Y); g.lineTo(dx + dw, Y); g.lineTo(dx + dw * 1.8, Y + dh * .5); g.lineTo(dx - dw * .6, Y + dh * .5); g.fill(); }
+    else { g.fillStyle = '#2c3240'; g.fillRect(dx, Y - dh, dw, dh); g.strokeStyle = '#11141c'; g.lineWidth = Math.max(1, s * .04); g.strokeRect(dx, Y - dh, dw, dh);
     g.fillStyle = 'rgba(150,170,210,.25)'; g.fillRect(dx + dw * .08, Y - dh * .95, dw * .1, dh * .9);
-    g.fillStyle = '#7a7f8a'; g.fillRect(dx + dw * .78, Y - dh * .5, dw * .1, dh * .06);
+    g.fillStyle = '#7a7f8a'; g.fillRect(dx + dw * .78, Y - dh * .5, dw * .1, dh * .06); }
     g.fillStyle = N.snow; g.beginPath(); g.moveTo(X - w * .56, Y - h); for (let i = 0; i <= 12; i++) g.lineTo(X - w * .56 + w * 1.12 * i / 12, Y - h - s * (.12 + .08 * Math.sin(i * 2.1))); g.lineTo(X + w * .56, Y - h + s * .05); g.fill();
     g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(dx, Y - dh * .02, dw, s * .05);
     if (o.bulb !== undefined) { glowDot(g, X - w * .07, Y - h * .9, s * 1.4, '#ffd080', .5 * o.bulb); g.fillStyle = '#fff0c0'; g.beginPath(); g.arc(X - w * .07, Y - h * .9, s * .06, 0, 7); g.fill(); }
@@ -472,7 +476,196 @@ export function buildMama2D(TL) {
       snowfall(g, t, { n: 70, big: 14, a: .6, wind: .2, seed: 173 });
       return { sun: [.5, .55], rays: .15, bloom: .65, grade: 'dusk', dof: [.55, .25] }; };
   })();
-  SHOTS.choicebg = (u, d, t) => SHOTS.plank(u * .3, d, EP >= 8 ? Math.max(t, DAWN0 + 9) : t);
+
+  // ======================= СЕРИЯ 9: проверить маму =======================
+  const talkAt = (t, a, b) => t > a && t < b && Math.sin(t * 13) > -.1;
+  const coat = Puppet(drawCoat, 500, 1100, 1.15, 1080);
+  // 1–4. на крыше, рассвет: вопрос-ловушка про кота
+  SHOTS.ask = (() => { const get = lazy('ask', () => { const w = roofWorld({ cam: { y: 1.45, tilt: -40 } }); w.st.items.forEach(it => { if (it.c && it.d > 100) { const c2 = canvas(it.c.width, it.c.height), q = c2.getContext('2d'); q.filter = 'blur(6px)'; q.drawImage(it.c, 0, 0); it.c = c2; } }); return w; });
+    return (u, d, t, li) => { const w = get(), st = w.st, n = li + 1;
+      const momTalk = n === 2 && talkAt(t, wordT(2, 'задумал') + .25, LN(2).end);
+      const heroTalk = n === 1 && talkAt(t, wordT(1, 'спросил') + .25, LN(1).end);
+      const hug = n === 4 ? ease(clamp((t - LN(4).start - .2) / 1.2)) : 0, ul = t - LN(n).start;
+      st.draw(g, { z: (n - 1) * .08 + ul * .02 });
+      const r = rng(91); g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 40; i++) { const x = r() * W, y = 700 + r() * 400, rr = 18 + r() * 40; glowDot(g, x, y, rr, r() < .7 ? '#ffb860' : '#9ab4ff', .2 + r() * .15); } g.restore();
+      dawn(t, H * .5); g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, W * .8, H * .48, 800, '#ff9a70', .3); g.restore();
+      const L = LM({ dir: [1, -.4], rim: '#ffc8a0', rimK: 1.3 });
+      mom.draw(g, st, lerp(-.3, -.1, hug), -.15, 1.75, { hands: hug > .3 ? 'hug' : 'none', eyes: 'me', lips: .25, mouth: momTalk ? 'o' : 'line' }, L, { flip: 1 });
+      hero.draw(g, st, lerp(.38, .28, hug), -.15, 1.9, { view: 'front', pose: 'frozen', eyes: n === 2 ? 'wide' : 'dot', mouth: heroTalk ? 'o' : n === 3 ? 'line' : 'tight', pale: .35 }, L);
+      const [mx, my, ms] = st.P(-.3, 1.42, 1.75), [hx, hy, hs] = st.P(.38, 1.2, 1.9);
+      breath(g, t, mx + 30, my, ms, { dx: .5, per: momTalk ? 1.2 : 2.6 }); breath(g, t, hx + 20, hy, hs, { dx: .4, per: heroTalk ? 1.2 : 1.9, off: 1 });
+      snowfall(g, t, { n: 70, big: 10, a: .7, wind: .3, seed: 180 });
+      return { sun: [.8, .45], rays: .25, bloom: .6, grade: 'dusk', dof: [.5, .15] }; };
+  })();
+  // 5. дверь будки открыта, изнутри — тёплый свет; мама ждёт у порога
+  SHOTS.hutopen = (() => { const get = lazy('hutopen', () => roofWorld({ cam: { y: 1.35, tilt: -60 } }));
+    return (u, d, t) => { const w = get(), st = w.st, cam = { z: u * .12, x: -.1 };
+      st.draw(g, cam); w.roof.draw(g, Object.assign({}, w.cam, cam), { step: 2 }); parapet(st, cam, 20);
+      st.cam = Object.assign({ zoom: 1 }, w.cam, cam); dawn(t, H * .45);
+      roofProps(st, cam, t, { hut: [0, 5.2], bulb: .2, open: 1 });
+      mom.draw(g, st, -.75, 0, 5.0, { hands: 'none', eyes: 'me', lips: .25 }, LM({ dir: [1, -.6], rim: '#ffc890', rimK: 1.4 }), { contact: .5 });
+      hero.draw(g, st, .25, 0, 2.2 + u * .25, { view: 'back', pose: 'walk', phase: t * 6 }, LM({ dir: [1, -.6], rim: '#ffc890', rimK: 1 }), { contact: .5 });
+      snowfall(g, t, { n: 60, big: 8, a: .6, wind: .3, seed: 181 });
+      return { sun: [.5, .55], rays: .25, bloom: .6, grade: 'dusk' }; };
+  })();
+  // ---------- интерьеры: подъезд, прихожая, дверь, глазок, кухня ----------
+  const PAD = '#5a3428', PAD2 = '#4a2a20', STUD = '#c8a060';
+  function paddedDoor(q, x, y, w, h, o = {}) {   // дверь, обитая дерматином: стёганые ромбы и гвоздики
+    const gr = q.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, PAD); gr.addColorStop(1, PAD2); q.fillStyle = gr; q.fillRect(x, y, w, h);
+    q.save(); q.beginPath(); q.rect(x + w * .06, y + h * .04, w * .88, h * .92); q.clip(); const st = w * .22;
+    q.strokeStyle = 'rgba(20,8,4,.55)'; q.lineWidth = Math.max(2, w * .008); for (let k = -h; k < w + h; k += st) { q.beginPath(); q.moveTo(x + k, y); q.lineTo(x + k + h, y + h); q.stroke(); q.beginPath(); q.moveTo(x + k, y); q.lineTo(x + k - h, y + h); q.stroke(); }
+    for (let i = -10; i < 20; i++) for (let j = -2; j < 30; j++) { const px = x + i * st + (j % 2) * st / 2, py = y + j * st / 2; if (px < x || px > x + w || py < y || py > y + h) continue; q.fillStyle = STUD; q.beginPath(); q.arc(px, py, Math.max(2, w * .009), 0, 7); q.fill(); }
+    q.fillStyle = 'rgba(255,220,180,.06)'; q.fillRect(x, y, w * .3, h); q.restore();
+    q.strokeStyle = '#1a0c08'; q.lineWidth = Math.max(3, w * .015); q.strokeRect(x + w * .06, y + h * .04, w * .88, h * .92);
+  }
+  // подъезд: площадка девятого этажа, наша дверь открыта
+  const STAIRS = lazy('stairsBg', () => { const c = canvas(W, H), q = c.getContext('2d'), r = rng(401);
+    const wall = q.createLinearGradient(0, 0, W, H); wall.addColorStop(0, '#bfb6a0'); wall.addColorStop(1, '#d6ccb4'); q.fillStyle = wall; q.fillRect(0, 0, W, H);
+    q.fillStyle = '#3d6662'; q.fillRect(0, 1120, W, H); q.fillStyle = '#2a4644'; q.fillRect(0, 1110, W, 14);
+    for (let i = 0; i < 2500; i++) { q.fillStyle = `rgba(${r() < .5 ? '0,0,0' : '255,255,255'},${r() * .06})`; q.fillRect(r() * W, r() * H, 2 + r() * 6, 1 + r() * 3); }
+    q.strokeStyle = 'rgba(20,30,30,.45)'; q.lineWidth = 4; for (let i = 0; i < 6; i++) { q.beginPath(); let x = 80 + r() * 400, y = 1250 + r() * 300; q.moveTo(x, y); for (let k = 0; k < 6; k++) { x += 20 + r() * 30; y += (r() - .5) * 40; q.lineTo(x, y); } q.stroke(); }
+    // окно на пролёте: рассвет и иней
+    const wx = 70, wy = 170, ww = 330, wh = 430, sk = q.createLinearGradient(0, wy, 0, wy + wh); sk.addColorStop(0, '#3a4a7a'); sk.addColorStop(.6, '#c88a9a'); sk.addColorStop(1, '#ffb88a'); q.fillStyle = sk; q.fillRect(wx, wy, ww, wh);
+    q.fillStyle = '#1a1d2e'; for (let i = 0; i < 5; i++) q.fillRect(wx + i * 70, wy + wh - 60 - r() * 120, 60, 200); q.fillStyle = 'rgba(255,210,140,.8)'; for (let i = 0; i < 18; i++) q.fillRect(wx + r() * ww, wy + wh - r() * 150, 6, 8);
+    q.strokeStyle = '#e8e4dc'; q.lineWidth = 18; q.strokeRect(wx, wy, ww, wh); q.lineWidth = 12; q.beginPath(); q.moveTo(wx + ww / 2, wy); q.lineTo(wx + ww / 2, wy + wh); q.moveTo(wx, wy + wh * .35); q.lineTo(wx + ww, wy + wh * .35); q.stroke();
+    for (let i = 0; i < 400; i++) { const e = r(), x = e < .5 ? wx + r() * 60 : wx + ww - r() * 60, y = wy + r() * wh; q.fillStyle = `rgba(235,242,255,${r() * .5})`; q.fillRect(x, y, 3, 3); }
+    q.fillStyle = '#d8d2c6'; q.fillRect(wx - 20, wy + wh, ww + 40, 22);
+    // лестница вниз влево и перила
+    for (let k = 0; k < 9; k++) { const x0 = 560 - k * 75, y0 = 1500 + k * 52; q.fillStyle = k % 2 ? '#7a6a5a' : '#857462'; q.fillRect(-20, y0, x0 + 20, 52); q.fillStyle = 'rgba(0,0,0,.35)'; q.fillRect(-20, y0 + 40, x0 + 20, 12); }
+    q.strokeStyle = '#1a1a1a'; q.lineWidth = 6; for (let x = 10; x < 600; x += 46) { const yt = 1160 + (600 - x) * .66, yb = 1500 + (560 - x) / 75 * 52 + 10; q.beginPath(); q.moveTo(x, yt); q.lineTo(x, Math.max(yt + 40, yb)); q.stroke(); }
+    q.strokeStyle = '#5a3a20'; q.lineWidth = 26; q.lineCap = 'round'; q.beginPath(); q.moveTo(640, 1160); q.lineTo(-40, 1610); q.stroke(); q.strokeStyle = 'rgba(255,220,170,.35)'; q.lineWidth = 6; q.beginPath(); q.moveTo(640, 1152); q.lineTo(-40, 1602); q.stroke();
+    // площадка: плитка
+    q.fillStyle = '#8a4a3a'; q.fillRect(560, 1500, W, H); q.strokeStyle = 'rgba(30,10,5,.4)'; q.lineWidth = 3; for (let x = 560; x < W; x += 60) { q.beginPath(); q.moveTo(x, 1500); q.lineTo(x + 40, H); q.stroke(); } for (let y = 1500; y < H; y += 45) { q.beginPath(); q.moveTo(560, y); q.lineTo(W, y); q.stroke(); }
+    // щиток и лампочка
+    q.fillStyle = '#6a7070'; q.fillRect(410, 640, 150, 230); q.strokeStyle = '#2a2e2e'; q.lineWidth = 6; q.strokeRect(410, 640, 150, 230); q.fillStyle = '#2a2e2e'; q.fillRect(470, 740, 30, 14);
+    // наша дверь: открыта внутрь, оттуда тёплый свет
+    q.fillStyle = '#3a2a20'; q.fillRect(630, 600, 370, 910); const ig = q.createLinearGradient(0, 620, 0, 1500); ig.addColorStop(0, '#8a5a3a'); ig.addColorStop(1, '#ffc888'); q.fillStyle = ig; q.fillRect(650, 620, 330, 880);
+    q.fillStyle = 'rgba(80,50,30,.6)'; q.fillRect(700, 700, 120, 800); q.fillStyle = 'rgba(255,240,210,.5)'; q.fillRect(860, 680, 90, 260);
+    paddedDoor(q, 940, 600, 120, 910); q.fillStyle = '#d8c8a0'; q.fillRect(780, 560, 70, 34); q.fillStyle = '#2a2010'; q.font = '600 26px Osw, sans-serif'; q.textAlign = 'center'; q.fillText('36', 815, 586);
+    return c; });
+  SHOTS.stairs = (u, d, t) => { const z = 1 + u * .012; g.save(); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2); g.drawImage(STAIRS(), 0, 0);
+    const fl = .85 + .15 * (Math.sin(t * 23) > .9 ? -1 : 1); g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, 560, 450, 420, '#ffd890', .25 * fl); glowDot(g, 815, 1300, 520, '#ffb060', .35); g.restore();
+    g.fillStyle = '#fff0c0'; g.beginPath(); g.arc(560, 450, 16, 0, 7); g.fill(); g.strokeStyle = '#2a2a2a'; g.lineWidth = 4; for (let a = 0; a < 6; a++) { g.beginPath(); g.arc(560, 450, 26, a, a + .4); g.stroke(); }
+    const L = LM({ dir: [1, -.3], rim: '#ffc890', rimK: 1.2, amb: '#6a6050', ambK: .35 });
+    mom.screen(g, 800, 1505, 900, { hands: 'none', eyes: 'me', lips: .25 }, L);
+    hero.screen(g, 340, 1760, 1150, { view: 'back', pose: 'walk', phase: t * 5 }, L);
+    g.restore();
+    const r = rng(402); g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 30; i++) { const ph = (t * .05 + r()) % 1; g.fillStyle = `rgba(255,220,170,${.4 * Math.sin(ph * 3.14)})`; g.fillRect(700 + r() * 280, 1450 - ph * 600, 3, 3); } g.restore();
+    return { sun: [.75, .65], rays: .2, bloom: .55, grade: 'warm', dof: [.6, .1] }; };
+  // прихожая: пальто на крючке, пакет, приоткрытый шкаф; в конце — дверь на кухню
+  const HALL = lazy('hallBg', () => { const c = canvas(W, H), q = c.getContext('2d'), r = rng(411);
+    const vx = 540, vy = 900, bx0 = 340, bx1 = 740, by0 = 560, by1 = 1260;
+    const poly = (pts, f) => { q.beginPath(); pts.forEach(([x, y], i) => i ? q.lineTo(x, y) : q.moveTo(x, y)); q.closePath(); q.fillStyle = f; q.fill(); };
+    poly([[0, 0], [W, 0], [bx1, by0], [bx0, by0]], '#cfc4b0');
+    poly([[0, 0], [bx0, by0], [bx0, by1], [0, H]], '#8a6a52'); poly([[W, 0], [bx1, by0], [bx1, by1], [W, H]], '#7a5c46');
+    q.strokeStyle = 'rgba(60,40,28,.35)'; q.lineWidth = 3; for (let k = 0; k <= 16; k++) { const y0 = k / 16 * H, ya = lerp(by0, by1, k / 16); q.beginPath(); q.moveTo(0, y0); q.lineTo(bx0, ya); q.stroke(); q.beginPath(); q.moveTo(W, y0); q.lineTo(bx1, ya); q.stroke(); }
+    q.fillStyle = 'rgba(230,200,160,.18)'; for (let i = 0; i < 260; i++) { const k = r(), side = r() < .5, yy = r(); const x = side ? lerp(0, bx0, k) : lerp(W, bx1, k), y = lerp(yy * H, lerp(by0, by1, yy), k); q.beginPath(); q.arc(x, y, 6 * (1 - k * .7), 0, 7); q.fill(); }
+    poly([[0, H], [bx0, by1], [bx1, by1], [W, H]], '#5a3c26');
+    q.strokeStyle = 'rgba(20,10,4,.4)'; q.lineWidth = 3; for (let k = -6; k <= 6; k++) { q.beginPath(); q.moveTo(vx + k * 70, by1); q.lineTo(vx + k * 260, H); q.stroke(); } for (let k = 1; k < 10; k++) { const y = lerp(by1, H, Math.pow(k / 10, 1.6)); q.beginPath(); q.moveTo(0, y); q.lineTo(W, y); q.stroke(); }
+    poly([[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1]], '#b8ac96');
+    const kg = q.createLinearGradient(0, 640, 0, by1); kg.addColorStop(0, '#fff2dc'); kg.addColorStop(1, '#ffcf98'); q.fillStyle = kg; q.fillRect(455, 640, 170, 620);
+    q.fillStyle = '#bcd4ff'; q.fillRect(520, 700, 90, 140); q.fillStyle = 'rgba(120,90,60,.35)'; q.fillRect(460, 900, 50, 360);
+    q.strokeStyle = '#3a2a1c'; q.lineWidth = 10; q.strokeRect(455, 640, 170, 620);
+    // шкаф на правой стене, дверца приоткрыта — щель
+    poly([[790, 470], [1010, 300], [1010, 1720], [790, 1330]], '#4a3020'); q.strokeStyle = '#1a0c06'; q.lineWidth = 8; q.stroke();
+    q.strokeStyle = '#070302'; q.lineWidth = 16; q.beginPath(); q.moveTo(902, 385); q.lineTo(902, 1525); q.stroke();
+    q.fillStyle = '#c8a060'; q.fillRect(870, 900, 14, 60); q.fillRect(920, 900, 14, 60);
+    // крючки на левой стене
+    q.fillStyle = '#3a2a1c'; q.fillRect(90, 520, 230, 30);
+    return c; });
+  SHOTS.hall = (u, d, t, li) => { const n = li + 1, z = 1 + u * .015; g.save(); g.translate(W / 2, H * .55); g.scale(z, z); g.translate(-W / 2, -H * .55);
+    g.drawImage(HALL(), 0, 0); g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, 540, 1000, 700, '#ffd8a0', .3); g.restore();
+    coat.screen(g, 200, 1500, 980, { hanging: 1 }, LM({ dir: [1, -.2], rim: '#ffd8a0', rimK: .6, amb: '#5a4030', ambK: .4 }));
+    // капли с пальто и лужа
+    g.fillStyle = 'rgba(40,50,70,.45)'; g.beginPath(); g.ellipse(200, 1620, 150, 26, 0, 0, 7); g.fill();
+    const r = rng(412); for (let i = 0; i < 7; i++) { const ph = (t * .8 + r()) % 1, x = 110 + r() * 180; g.fillStyle = `rgba(190,215,255,${.8 * (1 - ph * .5)})`; g.beginPath(); g.ellipse(x, 1490 + ph * 120, 5, 9, 0, 0, 7); g.fill(); }
+    // пакет из магазина
+    g.fillStyle = '#e8e4da'; g.beginPath(); g.moveTo(330, 1750); g.lineTo(560, 1750); g.lineTo(540, 1540); g.lineTo(350, 1540); g.closePath(); g.fill(); g.lineWidth = 9; g.strokeStyle = '#0b0d14'; g.stroke();
+    g.beginPath(); g.ellipse(395, 1530, 30, 46, 0, Math.PI, 0); g.stroke(); g.beginPath(); g.ellipse(495, 1530, 30, 46, 0, Math.PI, 0); g.stroke();
+    g.fillStyle = '#c8823a'; g.beginPath(); g.ellipse(420, 1545, 60, 30, -.2, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#f4f4f4'; g.fillRect(480, 1470, 50, 90); g.strokeRect(480, 1470, 50, 90); g.fillStyle = '#3a7ad8'; g.fillRect(480, 1500, 50, 22);
+    // мама в проёме кухни (реплика 8): говорит, потом уходит вправо
+    if (n === 8) { const go = ease(clamp((t - wordT(8, 'ушла')) / 1.2)), talk = talkAt(t, wordT(8, 'сказал') + .3, wordT(8, 'ушла') - .2);
+      g.save(); g.globalAlpha = 1 - go; mom.screen(g, 540 + go * 140, 1262, 640, { hands: 'none', eyes: 'me', lips: .25, mouth: talk ? 'o' : 'line' }, LM({ dir: [0, -1], rim: '#fff0d0', rimK: 2, rimW: 9, litK: -.2, amb: '#3a2a20', ambK: .6 })); g.restore(); }
+    hero.screen(g, 770, 2420, 1650, { view: 'back', pose: 'frozen' }, LM({ dir: [0, -1], rim: '#ffd8a0', rimK: 1 }));
+    g.restore();
+    return { sun: [.5, .45], rays: .2, bloom: .55, grade: 'warm', dof: [.55, .12] }; };
+  // входная дверь изнутри: пять ударов, холод под дверью
+  const KN9 = EP >= 9 ? [0, .42, .84, 1.26, 1.68].map(a => wordT(9, 'постуч') + .55 + a) : [];
+  const DOORIN = lazy('doorIn', () => { const c = canvas(W, H), q = c.getContext('2d');
+    q.fillStyle = '#8a6a52'; q.fillRect(0, 0, W, H); q.strokeStyle = 'rgba(60,40,28,.35)'; q.lineWidth = 3; for (let x = 0; x < W; x += 54) { q.beginPath(); q.moveTo(x, 0); q.lineTo(x, H); q.stroke(); }
+    q.fillStyle = '#3a2a1c'; q.fillRect(150, 90, 780, 1790); paddedDoor(q, 190, 130, 700, 1750);
+    q.fillStyle = '#5a3c26'; q.fillRect(0, 1880, W, 60);
+    return c; });
+  function doorIn(t, frostK) { let j = 0; for (const k of KN9) if (t >= k) j = Math.max(j, Math.exp(-(t - k) * 16));
+    g.save(); g.translate(Math.sin(t * 61) * j * 6, 0); g.drawImage(DOORIN(), 0, 0);
+    // глазок, замок, цепочка
+    g.fillStyle = '#c8a060'; g.beginPath(); g.arc(540, 560, 30, 0, 7); g.fill(); g.fillStyle = '#e8f0ff'; g.beginPath(); g.arc(540, 560, 14, 0, 7); g.fill();
+    g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, 540, 560, 60, '#cfe0ff', .5); g.restore();
+    g.fillStyle = '#b89050'; g.fillRect(760, 1000, 60, 130); g.fillStyle = '#2a2010'; g.beginPath(); g.arc(790, 1090, 12, 0, 7); g.fill(); g.fillStyle = '#d8c090'; g.fillRect(700, 1030, 110, 26);
+    g.strokeStyle = '#b8b0a0'; g.lineWidth = 7; for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse(880 - i * 26, 760 + Math.sin(i / 8 * 3.14) * 40, 14, 8, 0, 0, 7); g.stroke(); }
+    g.restore();
+    // холод снизу: синяя полоса и иней, растущий от порога
+    g.save(); g.globalCompositeOperation = 'lighter'; const cg = g.createLinearGradient(0, H - 60, 0, H - 30); cg.addColorStop(0, 'rgba(120,160,255,0)'); cg.addColorStop(.6, `rgba(150,190,255,${.6 * frostK})`); cg.addColorStop(1, 'rgba(120,160,255,0)'); g.fillStyle = cg; g.fillRect(190, H - 60, 700, 30); g.restore();
+    const r = rng(421); g.save(); g.strokeStyle = 'rgba(225,238,255,.7)'; g.lineCap = 'round';
+    const br = (x, y, a, Lb, dep) => { if (dep <= 0 || Lb < 4) return; const x2 = x + Math.cos(a) * Lb, y2 = y + Math.sin(a) * Lb; g.lineWidth = dep * .8; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); br(x2, y2, a + .5, Lb * .6, dep - 1); br(x2, y2, a - .5, Lb * .6, dep - 1); br(x2, y2, a + (r() - .5) * .2, Lb * .7, dep - 1); };
+    for (let i = 0; i < 9; i++) br(220 + i * 80, H - 50, -1.57 + (r() - .5) * .8, 90 * frostK * (.6 + r() * .6), 5); g.restore();
+    return j; }
+  SHOTS.entry = (u, d, t) => { const z = 1.02 + u * .015; g.save(); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2);
+    const j = doorIn(t, .3 + .7 * clamp(u / 4)); g.restore();
+    g.save(); g.fillStyle = 'rgba(5,6,10,.55)'; g.beginPath(); g.ellipse(-60, H * .6, 260, 900, 0, 0, 7); g.fill(); g.restore();
+    return { sun: [.5, .3], rays: 0, bloom: .5 + j * .3, grade: 'night', dof: [.5, .12] }; };
+  // глазок: рыбий глаз, за дверью — мама, синие губы, иней
+  const PC = canvas(W, H), pq = PC.getContext('2d');
+  SHOTS.peep = (u, d, t, li) => { const n = li + 1, talk = n === 11 && talkAt(t, wordT(11, 'прошептал') + .3, LN(11).end);
+    pq.setTransform(1, 0, 0, 1, 0, 0); pq.globalCompositeOperation = 'source-over'; pq.filter = 'none';
+    pq.drawImage(STAIRS(), -300, -200, W * 1.4, H * 1.4); pq.fillStyle = 'rgba(30,50,90,.45)'; pq.fillRect(0, 0, W, H);
+    const L = LM({ dir: [0, -1], rim: '#bcd4ff', rimK: 1.2, amb: '#40507a', ambK: .5, litK: -.1 });
+    mom.screen(pq, 540, 2050, 1650, { hands: 'none', eyes: 'me', lips: 1, mouth: talk ? 'o' : 'line' }, L);
+    const rr = rng(431); for (let i = 0; i < 160; i++) { pq.fillStyle = `rgba(235,245,255,${.3 + rr() * .5})`; pq.beginPath(); pq.arc(260 + rr() * 560, 380 + rr() * 1200, 2 + rr() * 4, 0, 7); pq.fill(); }
+    breath(pq, t, 590, 1060, 800, { dx: .25, per: talk ? 1.1 : 1.8 });
+    // в кадр: круг глазка
+    g.fillStyle = '#050305'; g.fillRect(0, 0, W, H);
+    const cx = 540, cy = 860, R = 500, zz = 1.08 + u * .01;
+    g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.clip();
+    g.save(); g.translate(cx, cy); g.scale(zz, zz); g.translate(-cx, -cy); g.drawImage(PC, 0, 0); g.restore();
+    for (let k = 1; k <= 3; k++) { g.save(); g.beginPath(); g.arc(cx, cy, R * (1 - k * .06), 0, 7); g.arc(cx, cy, R, 0, 7, true); g.clip(); g.translate(cx, cy); g.scale(zz * (1 - k * .05), zz * (1 - k * .05)); g.translate(-cx, -cy); g.globalAlpha = .6; g.drawImage(PC, 0, 0); g.restore(); }
+    const vg = g.createRadialGradient(cx, cy, R * .55, cx, cy, R); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.85)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    g.restore();
+    g.strokeStyle = 'rgba(200,220,255,.25)'; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, R - 3, 3.6, 5.2); g.stroke();
+    return { sun: [.5, .45], rays: 0, bloom: .5, grade: 'night' }; };
+  // кухня: чайник свистит; мама зовёт — а тень на стене наклонила голову слишком сильно
+  const KITCHEN = lazy('kitchenBg', () => { const c = canvas(W, H), q = c.getContext('2d'), r = rng(441);
+    q.fillStyle = '#b8b2a6'; q.fillRect(0, 0, W, H); q.strokeStyle = 'rgba(80,90,100,.35)'; q.lineWidth = 3; for (let x = 0; x < W; x += 90) { q.beginPath(); q.moveTo(x, 0); q.lineTo(x, 1300); q.stroke(); } for (let y = 0; y < 1300; y += 90) { q.beginPath(); q.moveTo(0, y); q.lineTo(W, y); q.stroke(); }
+    q.fillStyle = '#5a88b8'; q.fillRect(0, 1080, W, 30);
+    q.fillStyle = '#c8bca8'; q.fillRect(0, 1300, W, H);
+    // окно: рассвет, дом напротив
+    const wx = 640, wy = 160, ww = 380, wh = 620, sk = q.createLinearGradient(0, wy, 0, wy + wh); sk.addColorStop(0, '#4a5a90'); sk.addColorStop(.55, '#e8a0a0'); sk.addColorStop(1, '#ffc890'); q.fillStyle = sk; q.fillRect(wx, wy, ww, wh);
+    q.fillStyle = '#2a2e44'; q.fillRect(wx + 40, wy + 260, 300, wh); q.fillStyle = 'rgba(255,210,140,.85)'; for (let i = 0; i < 30; i++) q.fillRect(wx + 60 + (i % 6) * 48, wy + 290 + Math.floor(i / 6) * 60, 22, 30);
+    q.strokeStyle = '#f4f2ee'; q.lineWidth = 20; q.strokeRect(wx, wy, ww, wh); q.lineWidth = 12; q.beginPath(); q.moveTo(wx + ww / 2, wy); q.lineTo(wx + ww / 2, wy + wh); q.stroke();
+    for (let i = 0; i < 500; i++) { const e = r(), x = e < .5 ? wx + r() * 70 : wx + ww - r() * 70, y = wy + r() * wh; q.fillStyle = `rgba(240,246,255,${r() * .55})`; q.fillRect(x, y, 3, 3); }
+    q.fillStyle = '#f4f2ee'; q.fillRect(wx - 30, wy + wh, ww + 60, 26);
+    // шкафчик и плита
+    q.fillStyle = '#d8d0c0'; q.fillRect(30, 140, 440, 360); q.strokeStyle = '#5a5040'; q.lineWidth = 8; q.strokeRect(30, 140, 440, 360); q.beginPath(); q.moveTo(250, 140); q.lineTo(250, 500); q.stroke();
+    q.fillStyle = '#f2f0ea'; q.fillRect(60, 1180, 420, 700); q.strokeStyle = '#3a3a3a'; q.lineWidth = 8; q.strokeRect(60, 1180, 420, 700); q.fillStyle = '#2a2a2a'; q.fillRect(60, 1180, 420, 40);
+    q.fillStyle = '#1a1a1a'; q.fillRect(110, 1400, 320, 300); q.fillStyle = 'rgba(255,255,255,.2)'; q.fillRect(130, 1420, 60, 260);
+    for (const [x, y] of [[150, 1196], [380, 1196]]) { q.fillStyle = '#3a3a3a'; q.beginPath(); q.ellipse(x, y, 70, 14, 0, 0, 7); q.fill(); }
+    return c; });
+  const SHADOW = lazy('creatShadow', () => { const c = canvas(600, 1400), q = c.getContext('2d'); drawCreature(q, { view: 'front', tilt: .75, smile: 1 }); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#000'; q.fillRect(0, 0, 600, 1400); return c; });
+  const KET = EP >= 9 ? wordT(12, 'засвист') : 1e9, CALL = EP >= 9 ? wordT(12, 'позвал') + .2 : 1e9;
+  SHOTS.kitchen = (u, d, t) => { const z = 1 + u * .02; g.save(); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2);
+    g.drawImage(KITCHEN(), 0, 0); g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, 830, 600, 700, '#ffc890', .15); g.restore();
+    // пламя конфорки и чайник
+    g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, 380, 1190, 90, '#4a7aff', .7 + .2 * Math.sin(t * 17)); g.restore();
+    g.fillStyle = '#d8442a'; g.beginPath(); g.ellipse(380, 1110, 110, 80, 0, Math.PI, 0); g.lineTo(490, 1180); g.lineTo(270, 1180); g.closePath(); g.fill(); g.lineWidth = 10; g.strokeStyle = '#0b0d14'; g.stroke();
+    g.beginPath(); g.moveTo(275, 1140); g.lineTo(200, 1070); g.lineTo(215, 1060); g.lineTo(285, 1120); g.fill(); g.stroke(); g.beginPath(); g.arc(380, 1035, 60, Math.PI, 0); g.lineWidth = 12; g.stroke(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(320, 1080, 30, 70);
+    if (t > KET) { const r = rng(Math.floor(t * 10)); g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 14; i++) { const ph = ((t * 2.5 + i / 14) % 1); glowDot(g, 200 - ph * 260 + (r() - .5) * 30, 1060 - ph * 380 - ph * ph * 200, 30 + ph * 90, '#e8f0ff', .35 * (1 - ph)); } g.restore(); }
+    // тень на стене: не её — голова наклонена слишком сильно
+    g.save(); g.globalAlpha = .38; g.filter = 'blur(10px)'; g.drawImage(SHADOW(), 330, 330, 420, 980); g.restore();
+    const talk = talkAt(t, CALL, CALL + 1.6);
+    mom.screen(g, 700, 1830, 1350, { hands: 'none', eyes: 'me', lips: .25, mouth: talk ? 'o' : 'line' }, LM({ dir: [1, -.5], rim: '#ffd8a0', rimK: 1.2, amb: '#8a7a6a', ambK: .35 }));
+    g.restore();
+    return { sun: [.75, .3], rays: .15, bloom: .35, grade: 'warm', dof: [.55, .12] }; };
+  SHOTS.choicebg = EP >= 9 ? ((u, d, t) => SHOTS.entry(u * .2, d, t)) : (u, d, t) => SHOTS.plank(u * .3, d, EP >= 8 ? Math.max(t, DAWN0 + 9) : t);
 
   return { list: Object.keys(SHOTS), has: n => n in SHOTS,
     draw(name, info) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
