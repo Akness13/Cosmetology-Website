@@ -579,7 +579,10 @@ export function buildDino2D(TL) {
       list.push({ d: 2.6, fn: () => { const [X, Y, sc] = st.P(.5, 0, 2.6); if (!(sc > 0)) return; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; g.fillStyle = '#4a4450'; g.beginPath(); g.ellipse(X + Math.cos(a) * sc * .45, Y + Math.sin(a) * sc * .1, sc * .09, sc * .06, 0, 0, 7); g.fill(); }
         g.fillStyle = '#16100e'; g.beginPath(); g.ellipse(X, Y, sc * .35, sc * .07, 0, 0, 7); g.fill(); g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) glowDot(g, X + (i - 2.5) * sc * .08, Y - sc * .01, sc * .05, '#ff6a20', .5 + .4 * Math.sin(t * 3 + i * 1.7)); glowDot(g, X, Y, sc * .6, '#ff7a30', .18); g.restore();
         const r = rng(9); for (let i = 0; i < 16; i++) { const ph = (t * .2 + r()) % 1; g.globalAlpha = (1 - ph) * .25; glowDot(g, X + Math.sin(ph * 6 + i) * sc * .2 + ph * sc * .5, Y - ph * sc * 3, sc * (.15 + ph * .5), '#c8c0c8', 1); } g.globalAlpha = 1; } });
-      if (n === 10) list.push({ d: 4.5, fn: () => tema(st, -1.1, 0, 4.5, { view: 'back', pose: 'stand' }, L_(P, { rimK: 1.1 }), { shadow: { squash: .3, skew: .8, k: .35, blur: 4 } }) });
+      if (n === 10 && EP < 4) list.push({ d: 4.5, fn: () => tema(st, -1.1, 0, 4.5, { view: 'back', pose: 'stand' }, L_(P, { rimK: 1.1 }), { shadow: { squash: .3, skew: .8, k: .35, blur: 4 } }) });
+      if (EP >= 4 && n === 1) { const lit = t > wordT(1, 'поджёг') + .4, go = ease(clamp((t - wordT(1, 'поджёг') - .5) / 2.3)), dd = lerp(4.2, 12, go), xx = lerp(-.9, .3, go);
+        list.push({ d: dd, fn: () => { tema(st, xx, 0, dd, { view: 'back', pose: go > 0 && go < 1 ? 'walk' : 'stand', phase: t * 7, torch: 'branch' }, L_(P, { rimK: 1.1 }), { shadow: { squash: .3, skew: .8, k: .35, blur: 4 } });
+          if (lit) { const [X, Y, s2] = st.P(xx, 0, dd), k = s2 * 1.68 / 1400; flame(g, X - 300 * k + 584 * k, Y - FOOT * k + 708 * k, 220 * k, t, 0); } } }); }
       st.draw(g, { z: n === 14 ? 4 + u * .35 : u * .25 }, list); st.cam = Object.assign({ zoom: 1 }, st.cam0, { z: n === 14 ? 4 + u * .35 : u * .25 });
       if (n === 14) { // выдох из темноты: облачко пара у входа
         const [X, Y, sc] = st.P(.4, 1.3, 16), ph = clamp((t - wordT(14, 'выдох')) / 2.2); if (ph > 0 && ph < 1) { g.globalAlpha = Math.sin(ph * Math.PI) * .35; glowDot(g, X + ph * sc * 1.2, Y - ph * sc * .2, sc * (.4 + ph * .8), '#d8dce8', 1); g.globalAlpha = 1; } }
@@ -605,8 +608,148 @@ export function buildDino2D(TL) {
     g.save(); g.globalCompositeOperation = 'soft-light'; glowDot(g, W * .55 + Math.sin(t * .8) * 120, H * .45, 700, '#ffd8a0', .7); g.restore();
     motes(g, t, 40, [0, 0, W, H], '#ffe0b0', 81, 2);
     return { sun: [.9, .1], rays: .3, bloom: .5, grade: 'eve', dof: [.45, .35] }; };
-  if (EP >= 3) SHOTS.choicebg = (u, d, t) => SHOTS.cave(u * .5, d, t, 9);
-  else SHOTS.choicebg = (() => {
+
+  // ======================= СЕРИЯ 4: в пещере =======================
+  // пламя ветки: x,y — у руки; s — высота; lean — наклон (−1..1, сквозняк)
+  function flame(q, x, y, s, t, lean = 0) {
+    q.save(); q.globalCompositeOperation = 'lighter'; glowDot(q, x, y - s * .4, s * 3.2, '#ff8a30', .35); glowDot(q, x, y - s * .4, s * 1.1, '#ffb050', .5);
+    for (let i = 0; i < 3; i++) { const k = 1 - i * .28, fl = 1 + .12 * Math.sin(t * 17 + i * 2) + .08 * Math.sin(t * 29 + i), tipX = x + (lean * s * 1.1 + Math.sin(t * 9 + i) * s * .08) * k, tipY = y - s * k * fl * (1 - Math.abs(lean) * .55);
+      q.fillStyle = ['rgba(255,110,30,.75)', 'rgba(255,180,60,.85)', 'rgba(255,245,200,.95)'][i]; q.beginPath(); q.moveTo(x - s * .22 * k, y); q.quadraticCurveTo(x - s * .25 * k + (tipX - x) * .3, y - s * .45 * k, tipX, tipY); q.quadraticCurveTo(x + s * .25 * k + (tipX - x) * .5, y - s * .4 * k, x + s * .22 * k, y); q.closePath(); q.fill(); }
+    const r = rng(Math.floor(t * 6)); for (let i = 0; i < 6; i++) { const ph = ((t * 1.5 + i / 6) % 1); glowDot(q, x + lean * ph * s * 2 + (r() - .5) * s * .3, y - s * (.6 + ph * 1.8) * (1 - Math.abs(lean) * .5), s * .05, '#ffc060', .8 * (1 - ph)); }
+    q.restore();
+  }
+  // каменная стена пещеры (запекаем один раз): тёмные слои, натёки, щели
+  const ROCK = lazy('rock4', () => { const w = Math.round(W * 1.4), h = Math.round(H * 1.3), c = canvas(w, h), q = c.getContext('2d'), r = rng(401), Nz = noise2(402);
+    q.fillStyle = '#3a3036'; q.fillRect(0, 0, w, h); const im = q.getImageData(0, 0, w, h), D = im.data;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, n = Nz.fbm(x / 220, y / 160, 5) - .5, st = Math.sin(y / 38 + Nz.fbm(x / 400, y / 400, 2) * 6) * .5, gn = (r() - .5) * 14; D[i] += n * 80 + st * 18 + gn; D[i + 1] += n * 70 + st * 14 + gn; D[i + 2] += n * 72 + st * 16 + gn; }
+    q.putImageData(im, 0, 0);
+    for (let i = 0; i < 70; i++) { q.strokeStyle = `rgba(14,10,14,${.3 + r() * .4})`; q.lineWidth = 2 + r() * 6; const x = r() * w, y = r() * h; q.beginPath(); q.moveTo(x, y); for (let k = 0; k < 5; k++) q.lineTo(x + (r() - .5) * 160, y + k * 40 + r() * 40); q.stroke(); }
+    // сталактиты сверху
+    for (let i = 0; i < 26; i++) { const x = r() * w, L2 = 80 + r() * 260, wd = 18 + r() * 40; const gr = q.createLinearGradient(x - wd, 0, x + wd, 0); gr.addColorStop(0, '#2a2228'); gr.addColorStop(.5, '#6a5a60'); gr.addColorStop(1, '#1e181c'); q.fillStyle = gr; q.beginPath(); q.moveTo(x - wd, 0); q.quadraticCurveTo(x - wd * .3, L2 * .7, x, L2); q.quadraticCurveTo(x + wd * .3, L2 * .7, x + wd, 0); q.fill(); }
+    return { c, w, h }; });
+  // тёмный туннель уходит вглубь (центр экрана), пол — песок и камни
+  function caveInterior(t, zoom = 1, cx = W / 2) { const Rk = ROCK();
+    g.save(); g.translate(W / 2, H / 2); g.scale(zoom, zoom); g.translate(-W / 2, -H / 2); g.drawImage(Rk.c, -(Rk.w - W) / 2 + (W / 2 - cx) * .3, -(Rk.h - H) / 2);
+    const tg = g.createRadialGradient(cx, H * .46, 20, cx, H * .46, 520); tg.addColorStop(0, '#000'); tg.addColorStop(.55, 'rgba(0,0,0,.92)'); tg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = tg; g.beginPath(); g.ellipse(cx, H * .46, 520, 640, 0, 0, 7); g.fill();
+    const fg = g.createLinearGradient(0, H * .62, 0, H); fg.addColorStop(0, '#2a2226'); fg.addColorStop(1, '#5a4a40'); g.fillStyle = fg; g.beginPath(); g.moveTo(-50, H); g.lineTo(-50, H * .78); g.quadraticCurveTo(cx, H * .58, W + 50, H * .78); g.lineTo(W + 50, H); g.fill();
+    const r = rng(411); for (let i = 0; i < 40; i++) { const x = r() * W, y = H * .72 + r() * H * .28, s2 = (y - H * .6) / H * 90; g.fillStyle = `rgba(${40 + r() * 30},${32 + r() * 24},${30 + r() * 20},1)`; g.beginPath(); g.ellipse(x, y, s2, s2 * .45, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,190,120,.12)'; g.beginPath(); g.ellipse(x - s2 * .2, y - s2 * .15, s2 * .5, s2 * .2, 0, 0, 7); g.fill(); }
+    g.restore(); }
+  // освещение огнём: всё за пределами круга тонет во тьме
+  function fireLight(x, y, R, t, k = 1, e = 0) { const fl = 1 + .06 * Math.sin(t * 13) + .04 * Math.sin(t * 31);
+    g.save(); g.globalCompositeOperation = 'multiply'; const lg = g.createRadialGradient(x, y, R * .1, x, y, R * fl); lg.addColorStop(0, 'rgb(255,226,180)'); lg.addColorStop(.45, 'rgb(190,120,70)'); lg.addColorStop(1, `rgb(${Math.round(18 / k + e * 110)},${Math.round(12 / k + e * 80)},${Math.round(16 / k + e * 70)})`); g.fillStyle = lg; g.fillRect(0, 0, W, H); g.restore();
+    g.save(); g.globalCompositeOperation = 'soft-light'; glowDot(g, x, y, R * .8, '#ff9a40', .6); g.restore(); }
+  const temaScreen = (X, Y, px, p, L) => { const k = px / 1400 * (1400 / 1.68 / 1400) * 1.68, c = temaSprite(p), kk = px / 1400; litSprite(g, X - 300 * kk, Y - FOOT * kk, 600 * kk, 1400 * kk, q => q.drawImage(c, X - 300 * kk, Y - FOOT * kk, 600 * kk, 1400 * kk), L); return kk; };
+  const LC = (o = {}) => Object.assign({ dir: [0, -1], rim: '#ffb060', rimK: 1.1, rimW: 7, amb: '#3a2a30', ambK: .3, bounce: '#5a3020', bounceK: .3, shadow: '#140c10', shadowK: .4, litK: .2 }, o);
+  // 2–4. внутри: Тёма с горящей веткой; пещера «выдыхает» — пламя ложится набок
+  SHOTS.inside = (u, d, t, li) => { const n = li + 1, ex = EP >= 4 ? wordT(3, 'выдохнул') : 1e9;
+    const gust = clamp((t - ex) / .5) * (1 - clamp((t - ex - 3.2) / 1.5)), lean = -gust * .9;
+    caveInterior(t, 1.05 + u * .01, W * .52);
+    // тёплый воздух из глубины: полосы пыли летят к камере
+    if (gust > 0) { g.save(); g.globalCompositeOperation = 'lighter'; const r = rng(421); for (let i = 0; i < 60; i++) { const ph = ((t - ex) * .8 + r()) % 1, a = r() * 6.28, rr = ph * ph * 900; g.fillStyle = `rgba(255,220,170,${.5 * gust * ph})`; g.fillRect(W * .52 + Math.cos(a) * rr, H * .46 + Math.sin(a) * rr * .8, 2 + ph * 4, 2 + ph * 4); } g.restore(); }
+    const X = W * .5, Y = H * 1.02, px = 1500, kk = temaScreen(X, Y, px, { view: 'front', pose: 'stand', torch: 'branch', eyes: n === 3 && gust > .2 ? 'wide' : 'dot', mouth: n === 4 && t < wordT(4, 'вспомнил') ? 'o' : 'line' }, LC());
+    const hx = X - 300 * kk + 584 * kk, hy = Y - FOOT * kk + 598 * kk;
+    fireLight(hx, hy, 900 + Math.sin(t * 7) * 20, t, 1);
+    flame(g, hx, hy, 190, t, lean);
+    return { sun: [hx / W, hy / H], rays: 0, bloom: .7, grade: 'eve', dof: [.6, .1] }; };
+  // 5–6. лагерь в глубине: лежанка из папоротника, ржавая банка, выгоревший рюкзак
+  const CAMP = lazy('camp4', () => { const c = canvas(W, H), q = c.getContext('2d'), r = rng(431);
+    // лежанка
+    const P = { trunk: '#5a4630', dark: '#3a4a2a', leaf: '#6a7a40', lit: '#c8b878' };
+    q.fillStyle = '#2a2018'; q.beginPath(); q.ellipse(380, 1430, 360, 90, -.05, 0, 7); q.fill();
+    for (let i = 0; i < 26; i++) { const x = 80 + r() * 600, y = 1400 + r() * 60; frond(q, x, y, -1.57 + (r() - .5) * 2.4, 150 + r() * 110, 6, P, r); }
+    // банка
+    q.save(); q.translate(760, 1500); q.rotate(.12); const bg = q.createLinearGradient(-50, 0, 50, 0); bg.addColorStop(0, '#5a3020'); bg.addColorStop(.4, '#a0603a'); bg.addColorStop(1, '#3a2014'); q.fillStyle = bg; q.fillRect(-50, -120, 100, 120); q.fillStyle = '#7a4a2a'; q.beginPath(); q.ellipse(0, -120, 50, 14, 0, 0, 7); q.fill(); q.fillStyle = 'rgba(30,14,8,.6)'; for (let i = 0; i < 14; i++) { q.beginPath(); q.arc((r() - .5) * 80, -r() * 110, 4 + r() * 8, 0, 7); q.fill(); } q.restore();
+    return c; });
+  function backpack(q, x, y, s, fade) {   // оранжевый рюкзак; fade 0..1 — выгорание
+    const col = rgb(mix('#e8742a', '#e8d8b8', fade)), dk = rgb(mix('#a04a18', '#b8a688', fade));
+    q.save(); q.translate(x, y); q.scale(s, s); q.lineJoin = 'round';
+    q.fillStyle = col; q.beginPath(); q.moveTo(-120, 0); q.quadraticCurveTo(-140, -260, -90, -320); q.quadraticCurveTo(0, -370, 90, -320); q.quadraticCurveTo(140, -260, 120, 0); q.closePath(); q.fill(); q.lineWidth = 10; q.strokeStyle = '#140c08'; q.stroke();
+    q.fillStyle = dk; q.beginPath(); q.moveTo(-90, -20); q.lineTo(-95, -150); q.quadraticCurveTo(0, -175, 95, -150); q.lineTo(90, -20); q.closePath(); q.fill(); q.stroke();
+    q.strokeStyle = '#140c08'; q.lineWidth = 7; q.beginPath(); q.moveTo(-80, -250); q.quadraticCurveTo(0, -280, 80, -250); q.stroke();
+    q.fillStyle = '#d8d0c0'; q.fillRect(-14, -262, 28, 16);
+    q.strokeStyle = dk; q.lineWidth = 22; q.beginPath(); q.moveTo(-40, -340); q.quadraticCurveTo(0, -400, 40, -340); q.stroke();
+    q.fillStyle = 'rgba(255,255,255,.12)'; q.beginPath(); q.ellipse(-60, -230, 30, 70, .2, 0, 7); q.fill();
+    // заплатки и потёртости
+    q.fillStyle = rgb(mix('#5a7a9a', '#c8c8c0', fade * .7)); q.fillRect(30, -120, 60, 50); q.strokeStyle = '#140c08'; q.lineWidth = 5; q.setLineDash([10, 8]); q.strokeRect(30, -120, 60, 50); q.setLineDash([]);
+    q.restore(); }
+  SHOTS.camp = (u, d, t, li) => { const n = li + 1, k = n === 6 ? ease(clamp((t - LN(6).start) / 2.5)) : 0, z = lerp(1.0, 1.7, k);
+    g.save(); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-lerp(W / 2, 560, k), -lerp(H / 2, 1330, k));
+    caveInterior(t, 1.1, W * .35); g.drawImage(CAMP(), 0, 0);
+    backpack(g, 560, 1520, 1.0, .85);
+    // огонь — Тёма держит ветку слева за кадром
+    g.restore();
+    fireLight(lerp(140, -100, k), lerp(1150, 1250, k), 1500 + k * 400, t, 1, .25);
+    g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, -40, 1150, 500, '#ff8a30', .3 + .05 * Math.sin(t * 13)); g.restore();
+    // рука Тёмы с веткой у края кадра
+    if (n === 5) { g.save(); g.fillStyle = '#3a2418'; g.strokeStyle = '#0b0d14'; g.lineWidth = 8; g.beginPath(); g.moveTo(-40, 1400); g.lineTo(130, 1150); g.lineTo(150, 1165); g.lineTo(-10, 1420); g.closePath(); g.fill(); g.stroke(); g.restore(); flame(g, 140, 1150, 140, t, 0); }
+    motes(g, t, 30, [0, 600, W, 1000], '#ffd0a0', 433, 2);
+    return { sun: [.05, .6], rays: 0, bloom: .6, grade: 'eve', dof: [.55, .15] }; };
+  // 7–10. тетрадь: рукописные страницы при свете огня
+  const BOOK_PAGES = [
+    ['День 1', 'Мне 15. И я единственный', 'человек на Земле.', '', 'Телефон: 5%. Не включать.', 'Стадо трицератопсов —', 'не трогают. Рекс — к реке', 'не подходить.'],
+    ['День 112', 'Сегодня опять видел своё', 'отражение и не узнал.', 'Нашёл пещеру. Тут тепло.', '', 'Папа так и не ответил.', 'Пишу ему всё равно.', 'Каждую ночь.'],
+    ['День 340', 'Сегодня он войдёт в пещеру.', 'Я помню этот день.', '', 'Не пугайся, Тёма.', 'Я тебя ждал.', '', '         — Т.'],
+  ];
+  function page(q, x, y, w, h, lines, o = {}) {
+    q.save(); q.translate(x, y); q.rotate(o.rot || 0);
+    q.fillStyle = rgb(mix('#f2e6c8', '#c8b088', o.age || 0)); q.fillRect(0, 0, w, h);
+    q.strokeStyle = 'rgba(90,120,170,.35)'; q.lineWidth = 2; for (let yy = h * .12; yy < h; yy += h * .075) { q.beginPath(); q.moveTo(0, yy); q.lineTo(w, yy); q.stroke(); }
+    q.strokeStyle = 'rgba(200,80,80,.45)'; q.beginPath(); q.moveTo(w * .1, 0); q.lineTo(w * .1, h); q.stroke();
+    const r = rng(o.seed || 1); for (let i = 0; i < 30; i++) { q.fillStyle = `rgba(110,80,40,${r() * .12})`; q.beginPath(); q.arc(r() * w, r() * h, 10 + r() * 60, 0, 7); q.fill(); }
+    q.fillStyle = 'rgba(30,30,60,.92)'; q.textBaseline = 'alphabetic';
+    const show = o.reveal ?? 1; let chars = 0, total = lines.join('').length;
+    lines.forEach((ln, i) => { const fs = i === 0 ? h * .07 : h * .05; q.font = `600 ${fs}px Hand, cursive`; const lim = Math.max(0, Math.round(show * total) - chars); q.fillText(ln.slice(0, lim), w * .13, h * .105 + i * h * .075 + (i ? h * .02 : 0)); chars += ln.length; });
+    if (o.circle) { q.strokeStyle = 'rgba(200,40,40,.85)'; q.lineWidth = 6; q.beginPath(); q.ellipse(w * .45, h * .18, w * .38, h * .06, -.04, 0, 6.28 * o.circle); q.stroke(); }
+    q.restore(); }
+  SHOTS.book = (u, d, t, li) => { const n = li + 1;
+    g.fillStyle = '#120c0c'; g.fillRect(0, 0, W, H);
+    // какую страницу показываем
+    let pg = 0, flip = 0; if (n === 10) { const a = wordT(10, 'листал'), b = wordT(10, 'последней'); flip = clamp((t - a) / (b - a)); pg = flip < .5 ? 1 : 2; }
+    const z = n === 9 ? 1.12 + (t - LN(9).start) * .03 : 1.0 + u * .004, cxp = n === 9 ? 560 : 540;
+    g.save(); g.translate(W / 2, H * .5); g.scale(z, z); g.translate(-cxp, -H * .5);
+    // тетрадь: обложка и разворот
+    g.fillStyle = '#2a4a6a'; g.fillRect(70, 380, 940, 1180); g.strokeStyle = '#0b0d14'; g.lineWidth = 10; g.strokeRect(70, 380, 940, 1180);
+    const age = pg === 2 ? .55 : pg === 1 ? .35 : .15, first = n === 7 ? clamp((t - wordT(7, 'открыл')) / .9) : 1;
+    page(g, 110, 410, 860, 1120, BOOK_PAGES[pg], { age, seed: 441 + pg, rot: -.01, reveal: n === 8 ? clamp((t - LN(8).start) / (LN(8).end - LN(8).start - .3)) : n === 7 ? 0 : pg === 2 ? clamp((t - wordT(10, 'последней')) / 4) : 1 });
+    // перелистывание: полупрозрачные мелькающие страницы
+    if (n === 10 && flip > 0 && flip < 1) { for (let i = 0; i < 4; i++) { const ph = (flip * 9 + i / 4) % 1; g.save(); g.translate(110, 410); g.transform(Math.cos(ph * Math.PI), 0, 0, 1, 0, 0); g.globalAlpha = .9 * Math.sin(ph * Math.PI); g.fillStyle = '#e8dcbc'; g.fillRect(0, 0, 860, 1120); g.restore(); } }
+    // обложка закрывается/открывается (реплика 7)
+    if (first < 1) { g.save(); g.translate(70, 380); g.transform(Math.cos(first * Math.PI), 0, 0, 1, 0, 0); g.fillStyle = '#2a4a6a'; g.fillRect(0, 0, 940, 1180); g.strokeStyle = '#0b0d14'; g.lineWidth = 10; g.strokeRect(0, 0, 940, 1180);
+      if (first < .5) { g.fillStyle = 'rgba(240,230,210,.9)'; g.fillRect(260, 220, 420, 140); g.fillStyle = '#20204a'; g.font = '600 84px Hand, cursive'; g.fillText('Дневник', 330, 320); } g.restore(); }
+    g.restore();
+    // пальцы на краю, свет огня
+    fireLight(W * .3, H * .75, 1700, t, 1, .45);
+    g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, W * .05, H * .95, 600, '#ff8a30', .25 + .04 * Math.sin(t * 11)); g.restore();
+    if (n === 9) { g.save(); g.globalCompositeOperation = 'multiply'; const vg = g.createRadialGradient(W / 2, H * .45, 200, W / 2, H * .45, 900); vg.addColorStop(0, '#fff'); vg.addColorStop(1, '#3a2a2a'); g.fillStyle = vg; g.fillRect(0, 0, W, H); g.restore(); }
+    return { sun: [.1, .9], rays: 0, bloom: .45, grade: 'eve', dof: [.5, .2] }; };
+  // 11–13. вход в пещеру против света: силуэт бородатого человека
+  SHOTS.sil = (u, d, t, li) => { const n = li + 1, step = n === 12 ? ease(clamp((t - wordT(12, 'шагнул')) / 1.5)) : n === 13 ? 1 : 0, cover = n === 11 ? ease(clamp((t - wordT(11, 'закрыла')) / 1.0)) : 1;
+    caveInterior(t, 1.0, W / 2);
+    // вход: яркий утренний свет вместо темноты в центре
+    const ex = W / 2, ey = H * .5; g.save(); const lg = g.createRadialGradient(ex, ey, 40, ex, ey, 560); lg.addColorStop(0, '#fff6e0'); lg.addColorStop(.5, '#ffd8a0'); lg.addColorStop(1, 'rgba(255,190,120,0)'); g.fillStyle = lg; g.beginPath(); g.ellipse(ex, ey, 430, 600, 0, 0, 7); g.fill(); g.restore();
+    g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, ex, ey, 900, '#ffc888', .35); g.restore();
+    // силуэт: высокий, бородатый, в капюшоне — растёт по мере шага
+    const sc = lerp(.85, 1.25, step) * (n === 13 ? 1 + (t - LN(13).start) * .01 : 1), sy = ey + 520 * sc, alpha = cover;
+    g.save(); g.globalAlpha = alpha; g.translate(ex + Math.sin(t * .7) * 4, sy); g.scale(sc, sc);
+    g.fillStyle = '#0c0808'; g.beginPath();
+    g.moveTo(-70, 0); g.lineTo(-60, -380); g.quadraticCurveTo(-130, -420, -150, -640); g.quadraticCurveTo(-140, -760, -70, -800);
+    g.quadraticCurveTo(-90, -930, 0, -960); g.quadraticCurveTo(90, -930, 75, -800); g.quadraticCurveTo(140, -760, 150, -640); g.quadraticCurveTo(130, -420, 60, -380); g.lineTo(70, 0); g.lineTo(18, 0); g.lineTo(0, -300); g.lineTo(-18, 0); g.closePath(); g.fill();
+    // борода
+    g.beginPath(); g.moveTo(-60, -830); g.quadraticCurveTo(-70, -720, 0, -690); g.quadraticCurveTo(70, -720, 60, -830); g.fill();
+    // кромка света
+    g.strokeStyle = 'rgba(255,220,170,.7)'; g.lineWidth = 5; g.beginPath(); g.moveTo(-150, -640); g.quadraticCurveTo(-140, -760, -70, -800); g.quadraticCurveTo(-90, -930, 0, -960); g.stroke();
+    // волосы-бахрома худи
+    g.restore();
+    // пыль в луче от входа
+    motes(g, t, 50, [ex - 400, ey - 500, 800, 1100], '#ffe8c0', 451, 2);
+    // Тёма спиной у камеры, свет ветки снизу слева
+    temaScreen(W * .2, H + 330, 1500, { view: 'back', pose: 'stand', torch: 'branch' }, LC({ dir: [1, -.6], rim: '#ffe0b0', rimK: 1.5 }));
+    g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, W * .02, H * .78, 500, '#ff8a30', .3); g.restore();
+    return { sun: [.5, .5], rays: .7 * cover, bloom: .7, grade: 'eve' }; };
+  SHOTS.cavego = (u, d, t, li) => SHOTS.cave(u, d, t, li);
+  if (EP >= 4) SHOTS.choicebg = (u, d, t) => SHOTS.sil(u * .3, d, LN(13).end, 12);
+  else if (EP >= 3) SHOTS.choicebg = (u, d, t) => SHOTS.cave(u * .5, d, t, 9);
+  else if (EP < 3) SHOTS.choicebg = (() => {
     const get = lazy('choicebg', () => { const st = Stage({ x: 0, y: 1.15, z: 0, F: 1400, tilt: -150 }); riverPlace(st, TOD.dusk, { seed: 23, sand: '#7a5048', sandFar: '#8a5a4a', wet: '#3a2a30', mud: '#3a2a2a', mud2: '#2a1e20', deep: '#2a2040', sunPath: 1 }); return st; });
     return (u, d, t) => { const st = get(), P = TOD.dusk, list = [];
       herdDrinking(st, t, P, list, L_(P, { rimW: 3, rimK: 1.2 }));

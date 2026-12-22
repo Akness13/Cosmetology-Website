@@ -39,6 +39,8 @@ function phoneHand(g, x, y, glow) {
 }
 function torchHand(g, x, y, on) {
   g.save(); g.translate(x, y); g.rotate(-.5);
+  if (on === 'branch') { g.beginPath(); g.moveTo(-50, -9); g.lineTo(130, -7); g.lineTo(132, 7); g.lineTo(-50, 11); g.closePath(); g.fillStyle = '#5a3a22'; g.fill(); outline(g, 6);
+    g.beginPath(); g.ellipse(124, 0, 16, 11, 0, 0, 7); g.fillStyle = '#ff7a20'; g.fill(); g.restore(); blob(g, x, y, 28, 26, SKIN, 7); return; }
   if (on) { const gr = g.createLinearGradient(0, 0, 420, 0); gr.addColorStop(0, 'rgba(255,250,215,.8)'); gr.addColorStop(1, 'rgba(255,250,215,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(40, -16); g.lineTo(420, -120); g.lineTo(420, 120); g.lineTo(40, 16); g.fill(); }
   g.beginPath(); g.roundRect(-40, -16, 90, 32, 8); g.fillStyle = '#3a3a40'; g.fill(); outline(g, 7);
   g.restore(); blob(g, x, y, 28, 26, SKIN, 7);
