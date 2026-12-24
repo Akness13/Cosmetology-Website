@@ -62,7 +62,7 @@ def ra():
     return _ra
 
 
-def accent_words(words, fixes):
+def accent_words(words, fixes, minimal=False):
     """words — уже очищенные слова одной реплики; возвращает их же с ударениями."""
     text = " ".join(words)
     out = ra().process_all(text).split()
@@ -88,6 +88,8 @@ def accent_words(words, fixes):
             WARN.append(f"{src} → модель: {plain}, взято: {b2}")
             a = b2
         if nvow(strip_acc(a)) < 2 or "ё" in a.lower(): a = strip_acc(a)
+        # minimal: знак на каждом слове заставлял модель читать по слогам — оставляем только омографы (за́мок/замо́к)
+        if minimal and core not in ra().omographs: a = strip_acc(a)
         res.append(a)
     return res
 
@@ -105,7 +107,7 @@ def prepare(ep, show=False):
         if L.get("silent") or not L.get("text"): continue
         toks = tokens(L["text"])
         words = [clean_token(t) for t in toks]
-        say = accent_words(words, fixes)
+        say = accent_words(words, fixes, cfg.get("accent_mode") == "minimal")
         assert len(say) == len(toks)
         L["say"] = phrase_fix(" ".join(say))
         if show: print(L["say"])

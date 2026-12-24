@@ -30,6 +30,33 @@ for i, L in enumerate(cfg["lines"]):
     cur.append(i)
 if cur: blocks.append(cur)
 
+def retime(mp3, tempo, max_pause):
+    """Живой темп: длинные паузы (> max_pause) укорачиваются, затем atempo без смены высоты.
+    Возвращает функцию пересчёта времени исходного аудио во время нового. Исходник — *_raw.mp3."""
+    import subprocess, numpy as np, soundfile as sf
+    raw = mp3.replace(".mp3", "_raw.mp3"); os.replace(mp3, raw); wav = mp3 + ".wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw, "-ac", "1", "-ar", "44100", wav], check=True)
+    a, sr = sf.read(wav, dtype="float32"); hop = sr // 100
+    rms = np.sqrt(np.convolve(a ** 2, np.ones(hop) / hop, "same"))[::hop]; quiet = rms < 10 ** (-42 / 20) * max(1e-6, np.percentile(rms, 99))
+    cuts, i = [], 0   # [начало, конец) вырезаемых кусков, сек
+    while i < len(quiet):
+        if quiet[i]:
+            j = i
+            while j < len(quiet) and quiet[j]: j += 1
+            if max_pause and (j - i) / 100 > max_pause and i > 0 and j < len(quiet):
+                keep = max_pause / 2; cuts.append(((i / 100) + keep, (j / 100) - keep))
+            i = j
+        else: i += 1
+    parts, pos = [], 0
+    for c0, c1 in cuts: parts.append(a[int(pos * sr):int(c0 * sr)]); pos = c1
+    parts.append(a[int(pos * sr):]); sf.write(wav, np.concatenate(parts), sr)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-af", f"atempo={tempo}", "-c:a", "libmp3lame", "-b:a", "128k", mp3], check=True); os.remove(wav)
+    def tmap(t):
+        rem = sum(min(c1, max(t, c0)) - c0 for c0, c1 in cuts if t > c0)
+        return round((t - rem) / tempo, 3)
+    if cuts: print(f"  паузы: укорочено {len(cuts)} шт., −{sum(c1 - c0 for c0, c1 in cuts):.1f} с; темп ×{tempo}")
+    return tmap
+
 def say(i):
     L = cfg["lines"][i]; emo = L.get("emo") if MODEL == "eleven_v3" else None
     return (f"[{emo}] " if emo else "") + clean(L["say"])
@@ -55,6 +82,9 @@ for b, idx in enumerate(blocks):
             sys.exit(f"ElevenLabs {e.code}: {e.read().decode(errors='replace')[:400]}")
         open(mp3, "wb").write(base64.b64decode(d["audio_base64"]))
         al = d["alignment"]; chars, st, en = al["characters"], al["character_start_times_seconds"], al["character_end_times_seconds"]
+        if el.get("tempo", 1.0) != 1.0 or el.get("max_pause"):
+            tmap = retime(mp3, el.get("tempo", 1.0), el.get("max_pause"))
+            st, en = [tmap(x) for x in st], [tmap(x) for x in en]
         assert "".join(chars) == text, "выравнивание не совпало с текстом"
         if any(cfg["lines"][i].get("emo") for i in idx): print("  теги:", [cfg["lines"][i].get("emo") for i in idx])
         lines, pos = [], 0
