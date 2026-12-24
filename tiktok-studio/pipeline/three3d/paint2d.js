@@ -296,7 +296,7 @@ export function Puppet(drawFn, cw = 600, ch = 1400, hM = 1.72, foot = 1345) {
     },
     // в экранных координатах: X,Y — подошвы, px — высота фигуры в пикселях
     screen(g, X, Y, px, p, L, opt = {}) { const k = px / ch, img = get(p), bx = X - cw / 2 * k, by = Y - foot * k;
-      litSprite(g, bx, by, cw * k, ch * k, qq => { if (opt.flip) { qq.translate(X, 0); qq.scale(-1, 1); qq.translate(-X, 0); } qq.drawImage(img, bx, by, cw * k, ch * k); }, L); return k; }
+      litSprite(g, bx, by, cw * k, ch * k, qq => { if (opt.flip) { qq.translate(X, 0); qq.scale(-1, 1); qq.translate(-X, 0); } if (opt.rot) { qq.translate(X, Y); qq.rotate(opt.rot); qq.translate(-X, -Y); } qq.drawImage(img, bx, by, cw * k, ch * k); }, L); return k; }
   };
 }
 // снегопад: слои по глубине, детерминированный по t

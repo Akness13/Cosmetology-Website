@@ -137,8 +137,12 @@ if cfg.get("end") == "choice":
 else:
     scenes.append({"name": "title", "start": scenes[-1]["end"], "end": total})
 
+# огибающая громкости голоса, 30 к/с, 0..1 — по ней открывается рот у говорящего персонажа
+_hop = SR // 30; _rms = np.sqrt(np.convolve(track.astype(np.float64) ** 2, np.ones(_hop) / _hop, "same"))[::_hop]
+env = [round(float(x), 2) for x in np.clip(_rms / (np.percentile(_rms[_rms > 1e-4], 95) + 1e-9), 0, 1)] if cfg.get("env") else None
 json.dump({"title": cfg["title"], "episode": cfg["episode"], "duration": round(total, 3),
            "end": cfg.get("end", "title"), "tag": cfg.get("tag"), "choice": cfg.get("choice"), "voted": cfg.get("voted"), "r3d": cfg.get("r3d"), "rule_title": cfg.get("rule_title"), "cover": cfg.get("cover"), "season": cfg.get("season"), "number": cfg.get("number"), "phone": cfg.get("phone"), "title_card": cfg.get("title_card"),
+           "line_offset": cfg.get("line_offset", 0), "badge_line": cfg.get("badge_line"), "env": env,
            "lines": lines, "scenes": scenes},
           open(os.path.join(out, "timeline.json"), "w", encoding="utf-8"),
           ensure_ascii=False, indent=1)

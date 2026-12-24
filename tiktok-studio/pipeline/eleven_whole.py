@@ -31,7 +31,8 @@ for i, L in enumerate(cfg["lines"]):
 if cur: blocks.append(cur)
 
 def say(i):
-    return clean(cfg["lines"][i]["say"])
+    L = cfg["lines"][i]; emo = L.get("emo") if MODEL == "eleven_v3" else None
+    return (f"[{emo}] " if emo else "") + clean(L["say"])
 manifest = []
 for b, idx in enumerate(blocks):
     parts = [say(i) for i in idx]; text = " ".join(parts)
@@ -55,9 +56,11 @@ for b, idx in enumerate(blocks):
         open(mp3, "wb").write(base64.b64decode(d["audio_base64"]))
         al = d["alignment"]; chars, st, en = al["characters"], al["character_start_times_seconds"], al["character_end_times_seconds"]
         assert "".join(chars) == text, "выравнивание не совпало с текстом"
+        if any(cfg["lines"][i].get("emo") for i in idx): print("  теги:", [cfg["lines"][i].get("emo") for i in idx])
         lines, pos = [], 0
         for i, p in zip(idx, parts):
             a, z = pos, pos + len(p)
+            tg = re.match(r"^(\[[^\]]*\]\s*)+", p); a += len(tg.group()) if tg else 0; p = p[len(tg.group()):] if tg else p   # тег эмоции — не слово
             words, k = [], a
             orig = accent.tokens(cfg["lines"][i]["text"])   # субтитры — по исходному тексту (тире приклеено к слову)
             for k, m in enumerate(re.finditer(r"\S+", p)):
