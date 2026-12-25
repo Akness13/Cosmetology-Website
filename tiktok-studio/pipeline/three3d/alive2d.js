@@ -29,5 +29,8 @@ export function aliveKit(TL) {
     g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalCompositeOperation = 'source-over'; g2.globalAlpha = 1; g2.filter = JUICY ? 'saturate(1.22) contrast(1.07)' : 'none'; g2.imageSmoothingQuality = 'high'; g2.drawImage(out, sx, sy, sw, sh, 0, 0, W, H); g2.filter = 'none';
     if (fx.sun) fx.sun = [(fx.sun[0] * W - sx) / sw, (fx.sun[1] * H - sy) / sh];
     return { canvas: out2, fx }; }
-  return { OFF, ALIVE, JUICY, envAt, talkAt, animate, finish, setNow: t => { NOW = t; } };
+  const liveP = (p, seed, shut = 'shut') => { if (!ALIVE || !p || p.view === 'back') return p; const per = 3.1 + seed * .4;
+    if (p.eyes !== shut && ((NOW + seed * 1.7) % per) < .12) p = Object.assign({}, p, { eyes: shut }); if (JUICY) p = Object.assign({ shine: 1 }, p); return p; };
+  const lit = L => JUICY && L ? Object.assign({}, L, { cel: 1, rimK: (L.rimK ?? .7) * 1.35, rimW: (L.rimW ?? 6) + 2, shadowK: Math.max(.3, L.shadowK ?? .3) }) : L;
+  return { OFF, ALIVE, JUICY, envAt, talkAt, animate, finish, liveP, lit, now: () => NOW, setNow: t => { NOW = t; } };
 }

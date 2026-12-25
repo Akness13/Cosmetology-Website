@@ -4,9 +4,10 @@ import { W, H, clamp, lerp, sst, ease, rng, canvas, mix, rgb, shade, noise2, Sta
   paintSky, paintRange, paintForest, paintMeadow, fernClump, cycad, horsetail, frond, palm, glowDot } from './paint2d.js';
 import { drawTema } from './dchars.js';
 import { drawTrike } from './dtrike.js';
+import { aliveKit } from './alive2d.js';
 
 export function buildDino2D(TL) {
-  const LN = n => TL.lines[n - 1], EP = TL.number || 2;
+  const K = aliveKit(TL), OFF = K.OFF, LN = n => TL.lines[n - 1 + OFF], EP = TL.number || 2;
   const wordsT = (n, sub) => (LN(n).words || []).filter(w => w.w.toLowerCase().includes(sub)).map(w => w.t);
   const wordT = (n, sub) => { const L = LN(n); const w = (L.words || []).find(w => w.w.toLowerCase().includes(sub)); return w ? w.t : L.start; };
   const out = canvas(W, H), g = out.getContext('2d');
@@ -69,13 +70,13 @@ export function buildDino2D(TL) {
 
   // ---------- персонажи ----------
   const temaC = canvas(600, 1400), temaG = temaC.getContext('2d'); let temaKey = '';
-  function temaSprite(p) { const k = JSON.stringify(p); if (k !== temaKey) { temaKey = k; temaG.setTransform(1, 0, 0, 1, 0, 0); temaG.clearRect(0, 0, 600, 1400); drawTema(temaG, p); } return temaC; }
+  function temaSprite(p) { p = K.liveP(p, p.old ? 2.9 : 1.3); const k = JSON.stringify(p); if (k !== temaKey) { temaKey = k; temaG.setTransform(1, 0, 0, 1, 0, 0); temaG.clearRect(0, 0, 600, 1400); drawTema(temaG, p); } return temaC; }
   const FOOT = 1337;   // строка подошв в холсте Тёмы (600×1400 ≙ 0.72×1.68 м)
   function tema(st, x, y, d, p, L, opt = {}) {   // x — центр, y — уровень подошв (м)
     const [X, Y, s] = st.P(x, y, d), k = s * 1.68 / 1400, c = temaSprite(p);
     const bx = X - 300 * k, by = Y - FOOT * k;
     if (opt.contact !== false) contact(g, X, Y, 210 * k, 50 * k, .45);
-    litSprite(g, bx, by, 600 * k, 1400 * k, q => q.drawImage(c, bx, by, 600 * k, 1400 * k), L, opt.shadow ? Object.assign({ footY: Y }, opt.shadow) : null);
+    litSprite(g, bx, by, 600 * k, 1400 * k, q => q.drawImage(c, bx, by, 600 * k, 1400 * k), K.lit(L), opt.shadow ? Object.assign({ footY: Y }, opt.shadow) : null);
   }
   const TWA = [-4.8, -.4, 4.4, 4.7], TWC = [-2.0, -.2, 2.2, 2.0];
   function trike(st, x, d, p, L, opt = {}) {
@@ -638,7 +639,7 @@ export function buildDino2D(TL) {
   function fireLight(x, y, R, t, k = 1, e = 0) { const fl = 1 + .06 * Math.sin(t * 13) + .04 * Math.sin(t * 31);
     g.save(); g.globalCompositeOperation = 'multiply'; const lg = g.createRadialGradient(x, y, R * .1, x, y, R * fl); lg.addColorStop(0, 'rgb(255,226,180)'); lg.addColorStop(.45, 'rgb(190,120,70)'); lg.addColorStop(1, `rgb(${Math.round(18 / k + e * 110)},${Math.round(12 / k + e * 80)},${Math.round(16 / k + e * 70)})`); g.fillStyle = lg; g.fillRect(0, 0, W, H); g.restore();
     g.save(); g.globalCompositeOperation = 'soft-light'; glowDot(g, x, y, R * .8, '#ff9a40', .6); g.restore(); }
-  const temaScreen = (X, Y, px, p, L) => { const k = px / 1400 * (1400 / 1.68 / 1400) * 1.68, c = temaSprite(p), kk = px / 1400; litSprite(g, X - 300 * kk, Y - FOOT * kk, 600 * kk, 1400 * kk, q => q.drawImage(c, X - 300 * kk, Y - FOOT * kk, 600 * kk, 1400 * kk), L); return kk; };
+  const temaScreen = (X, Y, px, p, L) => { const k = px / 1400 * (1400 / 1.68 / 1400) * 1.68, c = temaSprite(p), kk = px / 1400; litSprite(g, X - 300 * kk, Y - FOOT * kk, 600 * kk, 1400 * kk, q => q.drawImage(c, X - 300 * kk, Y - FOOT * kk, 600 * kk, 1400 * kk), K.lit(L)); return kk; };
   const LC = (o = {}) => Object.assign({ dir: [0, -1], rim: '#ffb060', rimK: 1.1, rimW: 7, amb: '#3a2a30', ambK: .3, bounce: '#5a3020', bounceK: .3, shadow: '#140c10', shadowK: .4, litK: .2 }, o);
   // 2–4. внутри: Тёма с горящей веткой; пещера «выдыхает» — пламя ложится набок
   SHOTS.inside = (u, d, t, li) => { const n = li + 1, ex = EP >= 4 ? wordT(3, 'выдохнул') : 1e9;
@@ -747,7 +748,60 @@ export function buildDino2D(TL) {
     g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, W * .02, H * .78, 500, '#ff8a30', .3); g.restore();
     return { sun: [.5, .5], rays: .7 * cover, bloom: .7, grade: 'eve' }; };
   SHOTS.cavego = (u, d, t, li) => SHOTS.cave(u, d, t, li);
-  if (EP >= 4) SHOTS.choicebg = (u, d, t) => SHOTS.sil(u * .3, d, LN(13).end, 12);
+  // ======================= СЕРИЯ 5: взрослый я =======================
+  // костёр в центре: слева стоит Тёма, справа сидит взрослый Тёма; свет снизу, тени по стенам
+  const FIRE_X = W * .5, FIRE_Y = H * .82;
+  function campfire(t, x, y, s) { g.save(); g.fillStyle = '#2a1a12'; for (let i = 0; i < 5; i++) { g.save(); g.translate(x, y); g.rotate(-1.2 + i * .6); g.fillRect(-s * .9, -s * .07, s * 1.8, s * .14); g.restore(); }
+    g.fillStyle = '#4a4040'; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; g.beginPath(); g.ellipse(x + Math.cos(a) * s, y + Math.sin(a) * s * .3 + s * .05, s * .18, s * .12, 0, 0, 7); g.fill(); } g.restore();
+    flame(g, x, y, s * 1.4, t, Math.sin(t * .7) * .1); flame(g, x - s * .3, y + 4, s * .9, t + 1.3, -.1); flame(g, x + s * .32, y + 4, s * .8, t + 2.1, .12); }
+  const TOSS5 = EP === 5 ? wordT(2, 'подброс') : 1e9;
+  SHOTS.fire = (u, d, t, li) => { const n = li + 1, talkOld = n === 2 && K.talkAt(t, wordT(2, 'мне') - .1, LN(2).end), talkMe = (n === 1 && K.talkAt(t, wordT(1, 'кто') - .1, LN(1).end)) || (n === 4 && K.talkAt(t, LN(4).start, wordT(4, 'спросил') - .1));
+    const app = n === 1 ? ease(clamp((t - LN(1).start - .3) / 2.2)) : 1;
+    caveInterior(t, 1.05 + u * .008, W * .5);
+    temaScreen(W * .74, H * .93, 1150, { view: 'front', pose: 'sit', old: 1, eyes: 'dot', mouth: talkOld ? 'o' : 'line' }, LC({ dir: [-1, -.4], rim: '#ffb060', rimK: 1.4 }));
+    temaScreen(lerp(W * .1, W * .27, app), H * .97 + (1 - app) * 40, lerp(1250, 1350, app), { view: 'front', pose: app < 1 ? 'walk' : 'stand', phase: t * 5, eyes: n === 3 ? 'wide' : 'dot', mouth: talkMe ? 'o' : 'line', torch: 'branch' }, LC({ dir: [1, -.4], rim: '#ffc070', rimK: 1.4 }));
+    campfire(t, FIRE_X, FIRE_Y, 120);
+    // ветка летит в огонь, искры
+    const tk = clamp((t - TOSS5) / .6); if (n === 2 && tk > 0 && tk < 1) { const x = lerp(W * .66, FIRE_X, tk), y = lerp(H * .72, FIRE_Y, tk) - Math.sin(tk * 3.14) * 160; g.save(); g.translate(x, y); g.rotate(tk * 4); g.fillStyle = '#5a3a22'; g.fillRect(-60, -8, 120, 16); g.restore(); }
+    const sp = n === 2 ? clamp(1 - (t - TOSS5 - .6) / 1.5) : 0; if (sp > 0 && t > TOSS5 + .6) { g.save(); g.globalCompositeOperation = 'lighter'; const r = rng(Math.floor(t * 20)); for (let i = 0; i < 30; i++) glowDot(g, FIRE_X + (r() - .5) * 200, FIRE_Y - r() * 500 * (1 - sp * .5), 6, '#ffb040', .9 * sp); g.restore(); }
+    fireLight(FIRE_X, FIRE_Y - 80, 1150 + Math.sin(t * 7) * 30, t, 1, .12);
+    // тени на стене от огня
+    g.save(); g.globalAlpha = .2; g.fillStyle = '#000'; g.beginPath(); g.ellipse(W * .85 + Math.sin(t * 7) * 8, H * .35, 160, 380, .1, 0, 7); g.fill(); g.restore();
+    motes(g, t, 40, [W * .2, H * .3, W * .6, H * .5], '#ffc080', 501, 2);
+    return { sun: [.5, .78], rays: 0, bloom: .7, grade: 'eve', dof: [.5, .12] }; };
+  SHOTS.oldclose = (u, d, t, li) => { const n = li + 1, cold = li === -OFF && OFF;
+    const talk = cold ? K.talkAt(t, wordT(-1, 'не') - .1, TL.lines[0].end) : n === 5 ? K.talkAt(t, LN(5).start, LN(5).end) : n === 8 ? K.talkAt(t, wordT(8, 'отдай') - .1, LN(8).end) : false;
+    caveInterior(t, 1.25, W * .3);
+    const look = n === 8 && t < wordT(8, 'потом') ? 'look' : 'dot';
+    temaScreen(W * .5, H * 1.24, 2300, { view: 'front', pose: 'stand', old: 1, eyes: look, mouth: talk ? 'o' : 'line' }, LC({ dir: [0, 1], rim: '#ffb060', rimK: 1.5, litK: .3 }));
+    fireLight(W * .45, H * .82, 1500 + Math.sin(t * 7) * 30, t, 1, .18);
+    g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, W * .5, H * 1.05, 700, '#ff8a30', .3 + .05 * Math.sin(t * 13)); g.restore();
+    if (n === 8 && t > wordT(8, 'телефон') && t < wordT(8, 'потом')) { g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, W * .2, H * .9, 500, '#8ab8ff', .3); g.restore(); }
+    motes(g, t, 30, [0, H * .2, W, H * .6], '#ffc080', 502, 2);
+    return { sun: [.5, 1.1], rays: 0, bloom: .6, grade: 'eve', dof: [.5, .1] }; };
+  // телефон вибрирует в руке
+  const BUZZ5 = EP === 5 ? wordT(6, 'завибрир') : 1e9;
+  SHOTS.buzz = (u, d, t, li) => { const j = t > BUZZ5 ? Math.max(0, Math.sin((t - BUZZ5) * 60)) * Math.exp(-((t - BUZZ5) % 1.2) * 3) : 0;
+    caveInterior(t, 1.3, W * .6); g.save(); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, W, H); g.restore();
+    const on = t > BUZZ5 ? 1 : .15, X = W * .5 + j * 12, Y = H * .55;
+    g.save(); g.translate(X, Y); g.rotate(-.08 + j * .03);
+    g.fillStyle = '#c99a7a'; g.beginPath(); g.ellipse(-30, 330, 260, 200, 0, 0, 7); g.fill(); g.strokeStyle = '#0b0d14'; g.lineWidth = 10; g.stroke();
+    g.fillStyle = '#16161c'; g.beginPath(); g.roundRect(-190, -380, 380, 720, 50); g.fill(); g.stroke();
+    const sc = g.createLinearGradient(0, -340, 0, 300); sc.addColorStop(0, `rgba(40,70,140,${on})`); sc.addColorStop(1, `rgba(20,30,70,${on})`); g.fillStyle = sc; g.beginPath(); g.roundRect(-165, -350, 330, 660, 34); g.fill();
+    if (on > .5) { g.fillStyle = '#fff'; g.font = '600 70px Osw'; g.textAlign = 'center'; g.fillText('04:31', 0, -220); g.font = '600 30px Osw'; g.fillStyle = '#ff6a5a'; g.fillText('5%', 0, -160);
+      g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.roundRect(-140, -60, 280, 120, 24); g.fill(); g.fillStyle = '#16161c'; g.font = '600 34px Osw'; g.fillText('Папа', 0, -12); g.font = '600 26px Osw'; g.fillStyle = '#555'; g.fillText('1 новое сообщение', 0, 32); }
+    g.fillStyle = '#c99a7a'; g.beginPath(); g.ellipse(200, 120, 70, 150, -.3, 0, 7); g.fill(); g.strokeStyle = '#0b0d14'; g.lineWidth = 9; g.stroke();
+    g.restore();
+    if (on > .5) { g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, X, Y, 700, '#8ab8ff', .35); g.restore(); }
+    fireLight(W * .1, H * .9, 1500, t, 1, .3);
+    return { sun: [.5, .5], rays: 0, bloom: .7, grade: 'eve', dof: [.5, .1] }; };
+  SHOTS.cold = (u, d, t, li) => SHOTS.oldclose(u, d, t, li);
+  SHOTS.recap = (u, d, t, li) => { const fx = SHOTS.book(u, d, t, 10);
+    g.save(); g.globalCompositeOperation = 'saturation'; g.fillStyle = 'hsl(0,0%,50%)'; g.globalAlpha = .75; g.fillRect(0, 0, W, H); g.restore();
+    g.save(); g.globalCompositeOperation = 'color'; g.fillStyle = '#a07850'; g.globalAlpha = .35; g.fillRect(0, 0, W, H); g.restore();
+    return Object.assign({}, fx, { grade: 'past' }); };
+  if (EP >= 5) SHOTS.choicebg = (u, d, t) => SHOTS.fire(u * .2, d, t, 5);
+  else if (EP >= 4) SHOTS.choicebg = (u, d, t) => SHOTS.sil(u * .3, d, LN(13).end, 12);
   else if (EP >= 3) SHOTS.choicebg = (u, d, t) => SHOTS.cave(u * .5, d, t, 9);
   else if (EP < 3) SHOTS.choicebg = (() => {
     const get = lazy('choicebg', () => { const st = Stage({ x: 0, y: 1.15, z: 0, F: 1400, tilt: -150 }); riverPlace(st, TOD.dusk, { seed: 23, sand: '#7a5048', sandFar: '#8a5a4a', wet: '#3a2a30', mud: '#3a2a2a', mud2: '#2a1e20', deep: '#2a2040', sunPath: 1 }); return st; });
@@ -765,8 +819,9 @@ export function buildDino2D(TL) {
     draw(name, info) {
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none';
       g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-      const fx = SHOTS[name](info.u, info.dur, info.t, EP >= 3 && info.cur !== undefined ? info.cur : info.li) || {};
-      return { canvas: out, fx };
+      K.setNow(info.t); const cur = EP >= 3 && info.cur !== undefined ? info.cur : info.li;
+      const fx = SHOTS[name](info.u, info.dur, info.t, cur - OFF) || {};
+      return K.ALIVE || K.JUICY ? K.finish(out, fx, info.t, cur) : { canvas: out, fx };
     }
   };
 }

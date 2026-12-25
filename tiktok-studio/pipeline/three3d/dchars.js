@@ -123,6 +123,19 @@ export function drawTema(g, p = {}) {
     if (view === 'back') { const hx = 300, hy = 300; blob(g, hx, hy, 155, 165, SKIN, 12); curls(g, hx, hy, 160, true); blob(g, hx - 152, hy + 30, 18, 30, SKIN, 7); blob(g, hx + 152, hy + 30, 18, 30, SKIN, 7); }
     else face(g, 300, 300, 160, p);
   }
+  if (p.old && view !== 'back' && view !== 'side') {   // взрослый Тёма: борода, шрам, седина, выгоревшее худи
+    const fy = (pose === 'crouch' || pose === 'sit') ? 470 : 0, hx = 300, hy = 300 + fy, r = 160;
+    g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(228,218,196,.45)'; g.fillRect(0, hy + r * 1.1, 600, 1400); g.restore();
+    g.beginPath(); g.moveTo(hx - r * .94, hy + r * .12); g.quadraticCurveTo(hx - r * .95, hy + r * 1.3, hx, hy + r * 1.5); g.quadraticCurveTo(hx + r * .95, hy + r * 1.3, hx + r * .94, hy + r * .12);
+    g.quadraticCurveTo(hx + r * .62, hy + r * .5, hx + r * .3, hy + r * .46); g.quadraticCurveTo(hx, hy + r * .38, hx - r * .3, hy + r * .46); g.quadraticCurveTo(hx - r * .62, hy + r * .5, hx - r * .94, hy + r * .12); g.closePath();
+    g.fillStyle = '#5a3a24'; g.fill(); outline(g, 9);
+    g.strokeStyle = 'rgba(30,18,10,.5)'; g.lineWidth = 4; for (let i = 0; i < 9; i++) { const x = hx - r * .7 + i * r * .17; g.beginPath(); g.moveTo(x, hy + r * .7); g.lineTo(x + 6, hy + r * 1.1 - Math.abs(i - 4) * 12); g.stroke(); }
+    g.fillStyle = 'rgba(230,230,230,.55)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(hx - r * .4 + i * r * .16, hy + r * (1.0 + (i % 2) * .15), 5, 18, .2, 0, 7); g.fill(); }
+    const m = p.mouth || 'line', my = hy + r * .72;
+    if (m === 'o') blob(g, hx, my, r * .11, r * .12, '#2a1410', 4); else if (m === 'smile') { g.beginPath(); g.moveTo(hx - r * .2, my - 4); g.quadraticCurveTo(hx, my + 14, hx + r * .2, my - 4); outline(g, 7); } else stick(g, [[hx - r * .16, my], [hx + r * .16, my]], 7, '#2a1410');
+    stick(g, [[hx + r * .26, hy - r * .48], [hx + r * .5, hy - r * .18]], 7, '#c06a5a');   // шрам над бровью
+    g.fillStyle = 'rgba(225,225,225,.6)'; for (let i = 0; i < 8; i++) { g.beginPath(); g.arc(hx - r * .5 + i * r * .14, hy - r * .78 + Math.sin(i) * 10, 9, 0, 7); g.fill(); }
+  }
   g.restore();
   applyRim(g, p.rim);
   if (p.wet) { g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(30,40,70,.28)'; g.fillRect(0, 0, 600, 1400); g.restore(); }
