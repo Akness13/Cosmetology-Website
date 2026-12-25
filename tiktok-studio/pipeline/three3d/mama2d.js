@@ -602,7 +602,7 @@ export function buildMama2D(TL) {
     g.restore();
     return { sun: [.5, .45], rays: .2, bloom: .55, grade: 'warm', dof: [.55, .12] }; };
   // входная дверь изнутри: пять ударов, холод под дверью
-  const KN9 = EP >= 9 ? [0, .42, .84, 1.26, 1.68].map(a => wordT(9, 'постуч') + .55 + a) : [];
+  const KN9 = EP === 9 ? [0, .42, .84, 1.26, 1.68].map(a => wordT(9, 'постуч') + .55 + a) : [];
   const DOORIN = lazy('doorIn', () => { const c = canvas(W, H), q = c.getContext('2d');
     q.fillStyle = '#8a6a52'; q.fillRect(0, 0, W, H); q.strokeStyle = 'rgba(60,40,28,.35)'; q.lineWidth = 3; for (let x = 0; x < W; x += 54) { q.beginPath(); q.moveTo(x, 0); q.lineTo(x, H); q.stroke(); }
     q.fillStyle = '#3a2a1c'; q.fillRect(150, 90, 780, 1790); paddedDoor(q, 190, 130, 700, 1750);
@@ -660,7 +660,7 @@ export function buildMama2D(TL) {
     for (const [x, y] of [[150, 1196], [380, 1196]]) { q.fillStyle = '#3a3a3a'; q.beginPath(); q.ellipse(x, y, 70, 14, 0, 0, 7); q.fill(); }
     return c; });
   const SHADOW = lazy('creatShadow', () => { const c = canvas(600, 1400), q = c.getContext('2d'); drawCreature(q, { view: 'front', tilt: .75, smile: 1 }); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#000'; q.fillRect(0, 0, 600, 1400); return c; });
-  const KET = EP >= 9 ? wordT(12, 'засвист') : 1e9, CALL = EP >= 9 ? wordT(12, 'позвал') + .2 : 1e9;
+  const KET = EP === 9 ? wordT(12, 'засвист') : 1e9, CALL = EP === 9 ? wordT(12, 'позвал') + .2 : 1e9;
   SHOTS.kitchen = (u, d, t) => { const z = 1 + u * .02; g.save(); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2);
     g.drawImage(KITCHEN(), 0, 0); g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, 830, 600, 700, '#ffc890', .15); g.restore();
     // пламя конфорки и чайник
@@ -681,12 +681,82 @@ export function buildMama2D(TL) {
     return { sun: [.75, .3], rays: .15, bloom: JUICY ? .5 : .35, grade: 'warm', dof: [.55, .12] }; };
 
   // ======== холодный старт и «Ранее» (версия с доработками) ========
-  SHOTS.cold = (u, d, t, li) => SHOTS.peep(u, d, t, li);
-  SHOTS.recap = (u, d, t, li) => { const fx = SHOTS.ask(u, d, t, li);
+  SHOTS.cold = (u, d, t, li) => EP >= 10 ? SHOTS.hallmom(u, d, t, li) : SHOTS.peep(u, d, t, li);
+  SHOTS.recap = (u, d, t, li) => { const fx = EP >= 10 ? SHOTS.peep(u, d, t, li) : SHOTS.ask(u, d, t, li);
     g.save(); g.globalCompositeOperation = 'saturation'; g.fillStyle = 'hsl(0,0%,50%)'; g.globalAlpha = .75; g.fillRect(0, 0, W, H); g.restore();
     g.save(); g.globalCompositeOperation = 'color'; g.fillStyle = '#a07850'; g.globalAlpha = .35; g.fillRect(0, 0, W, H); g.restore();
     return Object.assign({}, fx, { grade: 'night', rays: 0 }); };
-  SHOTS.choicebg = EP >= 9 ? ((u, d, t) => SHOTS.entry(u * .2, d, t)) : (u, d, t) => SHOTS.plank(u * .3, d, EP >= 8 ? Math.max(t, DAWN0 + 9) : t);
+  // ======== серия 10: открыл дверь маме с крыши ========
+  const KEY10 = EP === 10 ? [wordT(1, 'ключ') + .35, wordT(1, 'оборот') + .25] : [];
+  const OPEN10 = EP === 10 ? LN(2).start : 1e9, BLINK10 = EP === 10 ? wordT(8, 'мигнул') + .3 : 1e9, OFF10 = EP === 10 ? wordT(9, 'погасл') : 1e9, STEP10 = EP === 10 ? wordT(9, 'шаг') : 1e9;
+  const LANDING = lazy('landing10', () => { const c = canvas(W, H), q = c.getContext('2d'), r = rng(1001);
+    // стены прихожей вокруг проёма
+    q.fillStyle = '#7a5c46'; q.fillRect(0, 0, W, H); q.strokeStyle = 'rgba(60,40,28,.35)'; q.lineWidth = 3; for (let x = 0; x < W; x += 54) { q.beginPath(); q.moveTo(x, 0); q.lineTo(x, H); q.stroke(); }
+    q.fillStyle = 'rgba(230,200,160,.14)'; for (let i = 0; i < 300; i++) { q.beginPath(); q.arc(r() * W, r() * H, 5, 0, 7); q.fill(); }
+    // проём: тёмная лестничная клетка, синий холод
+    const X0 = 250, X1 = 830, Y0 = 260, Y1 = 1760; const bg = q.createLinearGradient(0, Y0, 0, Y1); bg.addColorStop(0, '#0a1020'); bg.addColorStop(.6, '#1a2a48'); bg.addColorStop(1, '#2a3a5a');
+    q.fillStyle = bg; q.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+    q.fillStyle = '#18233a'; q.fillRect(X0, 1480, X1 - X0, Y1 - 1480); q.strokeStyle = 'rgba(0,0,0,.4)'; q.lineWidth = 3; for (let x = X0; x < X1; x += 60) { q.beginPath(); q.moveTo(x, 1480); q.lineTo(x + 20, Y1); q.stroke(); }
+    q.fillStyle = '#2e3a50'; q.fillRect(X0 + 30, 520, 120, 180); q.strokeStyle = '#121a28'; q.lineWidth = 5; q.strokeRect(X0 + 30, 520, 120, 180);   // щиток напротив
+    q.strokeStyle = '#121822'; q.lineWidth = 6; for (let x = X1 - 200; x < X1; x += 40) { q.beginPath(); q.moveTo(x, 1180); q.lineTo(x, 1480); q.stroke(); } q.lineWidth = 18; q.strokeStyle = '#2a1a10'; q.beginPath(); q.moveTo(X1 - 220, 1180); q.lineTo(X1 + 20, 1140); q.stroke();
+    // коробка двери
+    q.fillStyle = '#3a2a1c'; q.fillRect(X0 - 50, Y0 - 50, 50, Y1 - Y0 + 50); q.fillRect(X1, Y0 - 50, 50, Y1 - Y0 + 50); q.fillRect(X0 - 50, Y0 - 50, X1 - X0 + 100, 50);
+    // порог
+    q.fillStyle = '#5a3c26'; q.fillRect(X0 - 50, Y1, X1 - X0 + 100, 40); q.fillStyle = '#4a321e'; q.fillRect(0, Y1 + 40, W, H);
+    q.strokeStyle = 'rgba(20,10,4,.4)'; for (let k = -8; k <= 8; k++) { q.beginPath(); q.moveTo(540 + k * 70, Y1 + 40); q.lineTo(540 + k * 160, H); q.stroke(); }
+    // открытая дверь — внутрь, вдоль правой стены
+    q.save(); q.beginPath(); q.moveTo(X1 + 50, Y0 - 50); q.lineTo(W + 10, Y0 - 230); q.lineTo(W + 10, Y1 + 260); q.lineTo(X1 + 50, Y1 + 40); q.closePath(); q.fillStyle = '#6a2a24'; q.fill(); q.strokeStyle = '#1a0806'; q.lineWidth = 8; q.stroke(); q.clip();
+    q.strokeStyle = 'rgba(30,8,6,.6)'; q.lineWidth = 4; for (let k = 0; k < 9; k++) { q.beginPath(); q.moveTo(X1 + 50, Y0 + k * 180); q.lineTo(W + 10, Y0 - 160 + k * 230); q.stroke(); } q.restore();
+    return c; });
+  function frostCreep(k, t) { if (k <= 0) return; const r = rng(1010); g.save();
+    for (let i = 0; i < 160; i++) { const a = r(), len = r(); if (len > k) continue; const x = 250 + a * 580 + (r() - .5) * 200 * len, y = 1760 + len * 160 + r() * 20;
+      g.strokeStyle = `rgba(225,238,255,${.55 * (1 - len / Math.max(k, .01) * .5)})`; g.lineWidth = 2 + r() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - .5) * 60, y + 20 + r() * 50); g.stroke(); }
+    const fg = g.createLinearGradient(0, 1760, 0, 1760 + 200 * k); fg.addColorStop(0, 'rgba(200,225,255,.35)'); fg.addColorStop(1, 'rgba(200,225,255,0)'); g.fillStyle = fg; g.fillRect(200, 1760, 680, 200 * k); g.restore(); }
+  function torchHandX(X, Y, s, on) {   // ладонь с маленьким фонариком
+    g.save(); g.translate(X, Y); g.scale(s, s);
+    g.fillStyle = '#c8d4ec'; g.beginPath(); g.ellipse(0, 0, 70, 46, -.2, 0, 7); g.fill(); g.lineWidth = 8; g.strokeStyle = '#0b0d14'; g.stroke();
+    g.fillStyle = '#d8442a'; g.beginPath(); g.roundRect(-46, -28, 92, 30, 8); g.fill(); g.stroke(); g.fillStyle = '#c8ccd8'; g.fillRect(36, -30, 16, 34); g.strokeRect(36, -30, 16, 34);
+    g.fillStyle = 'rgba(235,245,255,.8)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.arc(-60 + i * 15, 30 + Math.sin(i * 2) * 8, 3, 0, 7); g.fill(); }
+    g.restore();
+    if (on > 0) { g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, X + 50 * s, Y - 14 * s, 260 * s, '#fff2c0', .8 * on); glowDot(g, X + 50 * s, Y - 14 * s, 900 * s, '#ffd890', .25 * on); g.restore(); } }
+  SHOTS.threshold = (u, d, t, li) => { const n = li + 1, z = 1 + u * .012; g.save(); g.translate(W / 2, H * .5); g.scale(z, z); g.translate(-W / 2, -H * .5);
+    g.drawImage(LANDING(), 0, 0);
+    const fl = Math.sin(t * 29) > .93 ? .4 : 1; g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, 540, 300, 360, '#9ab8ff', .28 * fl); g.restore();
+    const talk = n === 3 && talkAt(t, wordT(3, 'позови') - .1, LN(3).end) || n === 7 && false;
+    const L = LM({ dir: [0, -1], rim: '#bcd4ff', rimK: 1.4, rimW: 8, amb: '#40507a', ambK: .5, litK: -.05 });
+    mom.screen(g, 540, 1770, 1250, { hands: 'none', eyes: 'me', lips: 1, mouth: talk ? 'o' : 'line' }, L);
+    const rr = rng(1020); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(235,245,255,${.3 + rr() * .5})`; g.beginPath(); g.arc(380 + rr() * 320, 500 + rr() * 900, 2 + rr() * 3, 0, 7); g.fill(); }
+    breath(g, t, 560, 820, 700, { dx: .2, per: talk ? 1.1 : 1.9 });
+    // фонарик в ладони (реплики 7–8): три коротких вспышки
+    if (n >= 7) { const up = ease(clamp((t - wordT(7, 'разжал')) / .5)); let on = 0; if (n === 8) for (let k = 0; k < 3; k++) { const a = BLINK10 + k * .42; if (t > a && t < a + .2) on = 1; }
+      torchHandX(640, 1080 - up * 120, 1.4, on); if (on) { g.save(); g.fillStyle = 'rgba(255,240,200,.12)'; g.fillRect(0, 0, W, H); g.restore(); } }
+    frostCreep(clamp((t - OPEN10) / 9) * 1, t);
+    snowfall(g, t, { n: 50, big: 5, a: .5, wind: -.2, seed: 1030 });
+    hero.screen(g, 250, 2500, 1700, { view: 'back', pose: 'frozen' }, LM({ dir: [0, -1], rim: '#bcd4ff', rimK: 1.2 }));
+    g.restore();
+    // распахивание двери (реплика 2): белая вспышка холода
+    if (n === 2) { const k = clamp((t - OPEN10 - .2) / .6); if (k < 1) { g.save(); g.fillStyle = `rgba(200,220,255,${.5 * (1 - k)})`; g.fillRect(0, 0, W, H); g.restore(); } }
+    return { sun: [.5, .16], rays: .2, bloom: .55, grade: 'night', dof: [.5, .1] }; };
+  SHOTS.hallmom = (u, d, t, li) => { const n = li + 1, z = 1 + u * .015, dark = clamp((t - OFF10) / .25), cold = li === -OFF && OFF;
+    const stepK = ease(clamp((t - STEP10) / .7));
+    g.save(); g.translate(W / 2, H * .55); g.scale(z, z); g.translate(-W / 2, -H * .55);
+    g.drawImage(HALL(), 0, 0); coat.screen(g, 200, 1500, 980, { hanging: 1 }, LM({ dir: [1, -.2], rim: '#ffd8a0', rimK: .6, amb: '#5a4030', ambK: .4 }));
+    // лампа под потолком и световое пятно на полу — без тени
+    const lampOn = 1 - dark, fl = cold ? .55 : 1;
+    g.strokeStyle = '#1a1a1a'; g.lineWidth = 4; g.beginPath(); g.moveTo(540, 0); g.lineTo(540, 230); g.stroke(); g.fillStyle = '#5a4a3a'; g.beginPath(); g.moveTo(470, 280); g.lineTo(610, 280); g.lineTo(570, 230); g.lineTo(510, 230); g.closePath(); g.fill();
+    g.fillStyle = lampOn > .5 ? '#fff4d0' : '#3a3428'; g.beginPath(); g.arc(540, 292, 22, 0, 7); g.fill();
+    g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, 540, 300, 500, '#ffd890', .35 * lampOn * fl);
+    const pg = g.createRadialGradient(560, 1560, 20, 560, 1560, 380); pg.addColorStop(0, `rgba(255,220,150,${.4 * lampOn * fl})`); pg.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = pg; g.save(); g.translate(560, 1560); g.scale(1, .25); g.translate(-560, -1560); g.fillRect(100, 1100, 920, 920); g.restore();
+    g.restore();
+    const my = 1560 + stepK * 120, mh = 1000 + stepK * 180;
+    mom.screen(g, 560, my, mh, { hands: 'none', eyes: 'me', lips: .25, mouth: (n === 6 && talkAt(t, wordT(6, 'не') - .1, LN(6).end)) || (cold && talkAt(t, TL.lines[0].start, TL.lines[0].end)) ? 'o' : 'line' }, LM({ dir: [0, -1], rim: '#fff0d0', rimK: 1.6, rimW: 8, amb: '#5a4030', ambK: .45, litK: .08 }));
+    g.restore();
+    // темнота: холодный старт приглушён, после «погасла» — почти чёрно, светятся только глаза
+    const dk = cold ? .45 : dark * .88; if (dk > 0) { g.save(); g.fillStyle = `rgba(4,5,10,${dk})`; g.fillRect(0, 0, W, H); g.restore(); }
+    if (dark > 0) { const ey = H * .55 + (my - mh * .79 - H * .55) * z; g.save(); g.globalCompositeOperation = 'lighter'; for (const ex of [-1, 1]) glowDot(g, 560 + ex * mh * .043 * z, ey, 40, '#ffe8b0', .9 * dark); g.restore(); }
+    hero.screen(g, 900, 2450, 1650, { view: 'back', pose: 'frozen' }, LM({ dir: [0, -1], rim: '#ffd8a0', rimK: 1 - dark * .8 }));
+    return { sun: [.5, .16], rays: .25 * (1 - dark), bloom: .6, grade: dark > .5 ? 'night' : 'warm', dof: [.55, .12] }; };
+  SHOTS.choicebg = EP >= 10 ? ((u, d, t) => SHOTS.threshold(u * .2, d, t, 7)) : EP >= 9 ? ((u, d, t) => SHOTS.entry(u * .2, d, t)) : (u, d, t) => SHOTS.plank(u * .3, d, EP >= 8 ? Math.max(t, DAWN0 + 9) : t);
 
 
   // виртуальная камера: смена плана на каждой фразе (line.cams[k] = [центр x, центр y, зум]) и «удар» зумом на слове (line.punch)
