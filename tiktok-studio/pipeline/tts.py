@@ -147,4 +147,5 @@ json.dump({"title": cfg["title"], "episode": cfg["episode"], "duration": round(t
           open(os.path.join(out, "timeline.json"), "w", encoding="utf-8"),
           ensure_ascii=False, indent=1)
 print(f"duration {total:.2f}s, lines {len(lines)}")
+if total < 65: print(f"ВНИМАНИЕ: серия {total:.1f} с — короче 65 с (TikTok платит только за ролики длиннее минуты). Добавь сюжетных реплик, озвучку не замедлять.")
 for s in scenes: print(f"  {s['name']:8s} {s['start']:6.2f} – {s['end']:6.2f}")
