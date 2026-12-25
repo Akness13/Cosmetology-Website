@@ -62,9 +62,9 @@ export function drawHero(g, p = {}) {
     stick(g, [[196, by + 20], [262, by]], 9); stick(g, [[404, by + 20], [338, by]], 9);
     // глаза
     for (const ex of [235, 365]) {
-      if (p.eyes === 'wide') { g.beginPath(); g.arc(ex, 325, 34, 0, 7); g.fillStyle = '#fff'; g.fill(); outline(g, 7); g.beginPath(); g.arc(ex, 327, 9, 0, 7); g.fillStyle = INK; g.fill(); }
+      if (p.eyes === 'wide') { g.beginPath(); g.arc(ex, 325, 34, 0, 7); g.fillStyle = '#fff'; g.fill(); outline(g, 7); g.beginPath(); g.arc(ex, 327, p.shine ? 13 : 9, 0, 7); g.fillStyle = INK; g.fill(); if (p.shine) { g.beginPath(); g.arc(ex + 5, 321, 4.5, 0, 7); g.fillStyle = '#fff'; g.fill(); } }
       else if (p.eyes === 'shut') { g.beginPath(); g.moveTo(ex - 24, 330); g.quadraticCurveTo(ex, 318, ex + 24, 330); outline(g, 8); }
-      else { g.beginPath(); g.arc(ex, 330, 14, 0, 7); g.fillStyle = INK; g.fill(); }
+      else { g.beginPath(); g.arc(ex, 330, p.shine ? 16 : 14, 0, 7); g.fillStyle = INK; g.fill(); if (p.shine) { g.beginPath(); g.arc(ex + 5, 324, 5, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(ex - 5, 336, 2.2, 0, 7); g.fill(); } }
     }
     // рот
     const m = p.mouth || 'line';
@@ -292,13 +292,15 @@ export function drawRealMom(g, p = {}) {
   for (const ex of [-58, 58]) {
     if (e === 'shut') { g.beginPath(); g.moveTo(ex - 26, 8); g.quadraticCurveTo(ex, 22, ex + 26, 8); outline(g, 8); continue; }
     g.beginPath(); g.ellipse(ex, 4, 34, 30, 0, 0, 7); g.fillStyle = '#fff'; g.fill(); outline(g, 7);
-    g.beginPath(); g.arc(ex + lx, 6 + ly, 15, 0, 7); g.fillStyle = INK; g.fill();
-    g.beginPath(); g.arc(ex + lx + 5, ly, 5, 0, 7); g.fillStyle = '#fff'; g.fill();
+    if (p.shine) { g.beginPath(); g.arc(ex + lx, 6 + ly, 19, 0, 7); g.fillStyle = p.iris || '#6b4a34'; g.fill(); g.beginPath(); g.arc(ex + lx, 6 + ly, 10, 0, 7); g.fillStyle = INK; g.fill();
+      g.beginPath(); g.arc(ex + lx + 7, ly - 2, 6.5, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(ex + lx - 6, 12 + ly, 2.8, 0, 7); g.fill(); }
+    else { g.beginPath(); g.arc(ex + lx, 6 + ly, 15, 0, 7); g.fillStyle = INK; g.fill();
+    g.beginPath(); g.arc(ex + lx + 5, ly, 5, 0, 7); g.fillStyle = '#fff'; g.fill(); }
     stick(g, [[ex - 30, -40], [ex + 26, e === 'past' ? -48 : -36]], 8);                          // брови вверх
   }
   // синие губы
   const lb = p.lips ?? 1, lc = `rgb(${Math.round(190 - 110 * lb)},${Math.round(90 + 20 * lb)},${Math.round(110 + 110 * lb)})`;
-  g.beginPath(); if (p.mouth === 'o') g.ellipse(0, 92, 24, 30, 0, 0, 7); else { g.moveTo(-42, 92); g.quadraticCurveTo(0, 82, 42, 92); g.quadraticCurveTo(0, 108, -42, 92); }
+  g.beginPath(); if (p.mouth === 'o') g.ellipse(0, 92, 24 + (p.open ?? 1) * 4 - 4, 10 + (p.open ?? 1) * 20, 0, 0, 7); else { g.moveTo(-42, 92); g.quadraticCurveTo(0, 82, 42, 92); g.quadraticCurveTo(0, 108, -42, 92); }
   g.fillStyle = lc; g.fill(); outline(g, 7);
   g.fillStyle = 'rgba(230,120,130,.25)'; g.beginPath(); g.arc(-100, 60, 26, 0, 7); g.arc(100, 60, 26, 0, 7); g.fill();
   g.restore();

@@ -51,10 +51,10 @@ function render(shot, info) {
 // цветокоррекция по времени суток, мягкая глубина резкости по краям, виньетка, зерно и фактура холста
 function makePost() {
   const tex = new THREE.CanvasTexture(document.createElement('canvas'));
-  const U = { tex: { value: tex }, sun: { value: new THREE.Vector2(.8, .9) }, rays: { value: 0 }, bloom: { value: .5 }, time: { value: 0 }, grade: { value: 0 }, dof: { value: new THREE.Vector2(0, 0) } };
+  const U = { tex: { value: tex }, sun: { value: new THREE.Vector2(.8, .9) }, rays: { value: 0 }, bloom: { value: .5 }, time: { value: 0 }, grade: { value: 0 }, juice: { value: 0 }, dof: { value: new THREE.Vector2(0, 0) } };
   const mat = new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `varying vec2 vUv; uniform sampler2D tex; uniform vec2 sun, dof; uniform float rays, bloom, time, grade;
+    fragmentShader: `varying vec2 vUv; uniform sampler2D tex; uniform vec2 sun, dof; uniform float rays, bloom, time, grade, juice;
       float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
       float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
       vec3 bright(vec3 c, float th){ float l = dot(c, vec3(.299,.587,.114)); return c * smoothstep(th, th+.25, l); }
@@ -75,16 +75,17 @@ function makePost() {
         vec3 sh = grade < .5 ? vec3(.97,1.,1.05) : grade < 1.5 ? vec3(.96,1.,1.06) : grade < 2.5 ? vec3(.94,.98,1.08) : grade < 3.5 ? vec3(.9,.92,1.12) : vec3(.86,.94,1.16);
         vec3 hi = grade < .5 ? vec3(1.06,1.02,.94) : grade < 1.5 ? vec3(1.03,1.02,.97) : grade < 2.5 ? vec3(1.07,1.01,.92) : grade < 3.5 ? vec3(1.1,.98,.88) : vec3(1.08,1.,.9);
         float l = dot(col, vec3(.299,.587,.114));
+        if (juice > .5) { sh = sh * vec3(.92, .98, 1.08); hi = hi * vec3(1.05, 1.01, .95); }
         col *= mix(sh, hi, smoothstep(.15, .85, l));
-        col = mix(vec3(l), col, 1.12);
+        col = mix(vec3(l), col, juice > .5 ? 1.28 : 1.12);
         if (grade > 4.5) { float sl = dot(col, vec3(.299,.587,.114)); col = mix(col, vec3(sl*1.08, sl*.9, sl*.68) + vec3(.04,.02,0.), .75); }
         col = clamp(col, 0., 1.2); col = col*col*(3.-2.*col)*.3 + col*.7;
         // виньетка
-        col *= mix(1., smoothstep(.95, .25, length(cc*vec2(1.,.75))), .55);
+        col *= mix(1., smoothstep(.95, .25, length(cc*vec2(1.,.75))), juice > .5 ? .3 : .55);
         // фактура холста и плёночное зерно
         float paper = vn(uv*vec2(540.,960.)) * .5 + vn(uv*vec2(180.,320.)) * .5;
-        col *= .975 + paper * .05;
-        col += (h21(uv*vec2(1080.,1920.) + fract(time*7.31)*100.) - .5) * .035;
+        col *= .975 + paper * (juice > .5 ? .025 : .05);
+        col += (h21(uv*vec2(1080.,1920.) + fract(time*7.31)*100.) - .5) * (juice > .5 ? .015 : .035);
         gl_FragColor = vec4(clamp(col, 0., 1.), 1.);
       }` });
   const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -94,7 +95,7 @@ function makePost() {
     if (tex.image !== c) { tex.image = c; }
     tex.colorSpace = THREE.NoColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.needsUpdate = true;
     const s = fx.sun || [.8, .1]; U.sun.value.set(s[0], 1 - s[1]); U.rays.value = fx.rays || 0; U.bloom.value = fx.bloom ?? .5; U.time.value = t;
-    U.grade.value = { warm: 0, day: 1, eve: 2, dusk: 3, night: 4, past: 5 }[fx.grade || 'day'] ?? 1; const d = fx.dof || [0, 0]; U.dof.value.set(d[0], d[1]);
+    U.juice.value = fx.juice || 0; U.grade.value = { warm: 0, day: 1, eve: 2, dusk: 3, night: 4, past: 5 }[fx.grade || 'day'] ?? 1; const d = fx.dof || [0, 0]; U.dof.value.set(d[0], d[1]);
     renderer.render(sc, cam); return renderer.domElement;
   };
 }

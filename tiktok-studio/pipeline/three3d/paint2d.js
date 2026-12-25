@@ -97,7 +97,8 @@ export function litSprite(g, bx, by, bw, bh, paint, L, sh = null) {
     // окружение: верх — небо, низ — земля
     if (L.amb) { g0.globalAlpha = L.ambK ?? .18; g0.fillStyle = L.amb; g0.fillRect(0, 0, w, h); g0.globalAlpha = 1; }
     const gr = g0.createLinearGradient(pad + bw * (.5 + dx / n * .5), 0, pad + bw * (.5 - dx / n * .5), 0);
-    gr.addColorStop(0, `rgba(255,240,210,${(L.litK ?? .12)})`); gr.addColorStop(.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, rgb(L.shadow || '#1a2a40', L.shadowK ?? .3));
+    if (L.cel) { gr.addColorStop(0, `rgba(255,240,210,${(L.litK ?? .12) + .06})`); gr.addColorStop(.5, 'rgba(0,0,0,0)'); gr.addColorStop(.56, 'rgba(0,0,0,0)'); gr.addColorStop(.585, rgb(L.shadow || '#1a2a40', (L.shadowK ?? .3) * 1.1)); gr.addColorStop(1, rgb(L.shadow || '#1a2a40', (L.shadowK ?? .3) * 1.2)); }
+    else { gr.addColorStop(0, `rgba(255,240,210,${(L.litK ?? .12)})`); gr.addColorStop(.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, rgb(L.shadow || '#1a2a40', L.shadowK ?? .3)); }
     g0.fillStyle = gr; g0.fillRect(0, 0, w, h);
     const gb = g0.createLinearGradient(0, pad + bh * .55, 0, pad + bh); gb.addColorStop(0, 'rgba(0,0,0,0)'); gb.addColorStop(1, rgb(L.bounce || '#3a4a20', L.bounceK ?? .3));
     g0.fillStyle = gb; g0.fillRect(0, 0, w, h);

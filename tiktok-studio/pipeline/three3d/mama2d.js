@@ -5,16 +5,19 @@ import { drawHero, drawCreature, drawRealMom, drawCoat } from './chars.js';
 
 export function buildMama2D(TL) {
   const OFF = TL.line_offset || 0, LN = n => TL.lines[n - 1 + OFF], EP = TL.number || 7;
-  const ALIVE = !!TL.env; let NOW = 0;   // «живые» персонажи: моргание, дыхание, рот по громкости голоса
+  const ALIVE = !!TL.env, JUICY = !!TL.juicy; let NOW = 0;   // «живые» персонажи: моргание, дыхание, рот по громкости голоса
   const wordT = (n, sub) => { const L = LN(n); const w = (L.words || []).find(w => w.w.toLowerCase().includes(sub)); return w ? w.t : L.start; };
   const out = canvas(W, H), g = out.getContext('2d');
   const hero = Puppet(drawHero, 600, 1400, 1.5, 1352), mom = Puppet(drawRealMom, 600, 1400, 1.68, 1362), it = Puppet(drawCreature, 600, 1400, 1.82, 1355);
   if (ALIVE) for (const [P, seed] of [[hero, 1.3], [mom, 2.9]]) {
     const d0 = P.draw.bind(P), s0 = P.screen.bind(P), per = 3.1 + seed * .4;
-    const live = p => p && p.eyes !== 'shut' && ((NOW + seed * 1.7) % per) < .12 ? Object.assign({}, p, { eyes: 'shut' }) : p;
+    const live = p => { if (!p) return p; if (p.eyes !== 'shut' && ((NOW + seed * 1.7) % per) < .12) p = Object.assign({}, p, { eyes: 'shut' });
+      if (JUICY) { p = Object.assign({ shine: 1 }, p); if (p.mouth === 'o') { const e = envAt(NOW); p.open = e > .75 ? 1 : e > .5 ? .7 : .4; } }
+      return p; };
+    const lit = L => JUICY && L ? Object.assign({}, L, { cel: 1, rimK: (L.rimK ?? .7) * 1.35, rimW: (L.rimW ?? 6) + 2, shadow: '#16284a', shadowK: Math.max(.3, L.shadowK ?? .3) }) : L;
     const sway = () => Math.sin(NOW * 1.25 + seed) * .009 + Math.sin(NOW * .53 + seed * 3) * .005;
-    P.draw = (g_, st, x, y, d, p, L, opt = {}) => d0(g_, st, x, y, d, live(p), L, Object.assign({}, opt, { rot: (opt.rot || 0) + sway() }));
-    P.screen = (g_, X, Y, px, p, L, opt = {}) => s0(g_, X, Y, px, live(p), L, Object.assign({}, opt, { rot: (opt.rot || 0) + sway() }));
+    P.draw = (g_, st, x, y, d, p, L, opt = {}) => d0(g_, st, x, y, d, live(p), lit(L), Object.assign({}, opt, { rot: (opt.rot || 0) + sway() }));
+    P.screen = (g_, X, Y, px, p, L, opt = {}) => s0(g_, X, Y, px, live(p), lit(L), Object.assign({}, opt, { rot: (opt.rot || 0) + sway() }));
   }
   const envAt = t => ALIVE ? (TL.env[Math.max(0, Math.min(TL.env.length - 1, Math.round(t * 30)))] || 0) : 0;
   const N = { zen: '#03050d', mid: '#0d1630', hor: '#2b2846', glow: '#6a4048', moon: '#f4f1e4', snow: '#cad6ea', snowSh: '#5a6a8e', snowDeep: '#26304a',
@@ -668,9 +671,14 @@ export function buildMama2D(TL) {
     // тень на стене: не её — голова наклонена слишком сильно
     g.save(); g.globalAlpha = .38; g.filter = 'blur(10px)'; g.drawImage(SHADOW(), 330, 330, 420, 980); g.restore();
     const talk = talkAt(t, CALL, CALL + 1.6);
+    if (JUICY) { g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, 380, 1150, 260, '#4a7aff', .25 + .1 * Math.sin(t * 19)); glowDot(g, 840, 560, 520, '#ffb070', .22); g.restore(); }
     mom.screen(g, 700, 1830, 1350, { hands: 'none', eyes: 'me', lips: .25, mouth: talk ? 'o' : 'line' }, LM({ dir: [1, -.5], rim: '#ffd8a0', rimK: 1.2, amb: '#8a7a6a', ambK: .35 }));
     g.restore();
-    return { sun: [.75, .3], rays: .15, bloom: .35, grade: 'warm', dof: [.55, .12] }; };
+    if (JUICY) { // передний план не в фокусе: косяк двери слева и чашка на столе снизу — глубина кадра
+      g.save(); g.filter = 'blur(14px)'; g.fillStyle = '#1a120e'; g.fillRect(-40, -40, 150, H + 80); g.fillStyle = '#3a2a20'; g.fillRect(90, -40, 26, H + 80);
+      g.fillStyle = '#2a1c16'; g.beginPath(); g.ellipse(W / 2, H + 120, W * .75, 240, 0, 0, 7); g.fill();
+      g.fillStyle = '#d8d0c4'; g.beginPath(); g.roundRect(780, 1700, 200, 230, 30); g.fill(); g.fillStyle = '#b04030'; g.fillRect(780, 1760, 200, 40); g.restore(); }
+    return { sun: [.75, .3], rays: .15, bloom: JUICY ? .5 : .35, grade: 'warm', dof: [.55, .12] }; };
 
   // ======== холодный старт и «Ранее» (версия с доработками) ========
   SHOTS.cold = (u, d, t, li) => SHOTS.peep(u, d, t, li);
@@ -687,15 +695,19 @@ export function buildMama2D(TL) {
     ws.forEach((w, i) => { if (i && /[.!?…]»?$/.test(ws[i - 1].w)) st.push(w.t - .06); });
     let k = 0; st.forEach((a, i) => { if (t >= a) k = i; }); const c = L.cams[Math.min(k, L.cams.length - 1)];
     let z = c[2] * (1 + (t - st[k]) * .012);
-    for (const [sub, pz] of L.punch || []) { const w = ws.find(w => w.w.toLowerCase().includes(sub)); if (w && w.t >= st[k] && t >= w.t) z *= lerp(1, pz, ease(clamp((t - w.t) / .16))); }
-    return [c[0], c[1], z]; }
+    let shk = 0;
+    for (const [sub, pz] of L.punch || []) { const w = ws.find(w => w.w.toLowerCase().includes(sub)); if (w && w.t >= st[k] && t >= w.t) { const q = clamp((t - w.t) / .16);
+      z *= JUICY ? lerp(1, pz, q < 1 ? ease(q) * 1.08 : 1 + .08 * Math.exp(-(t - w.t - .16) * 14) * Math.cos((t - w.t) * 40)) : lerp(1, pz, ease(q)); if (JUICY) shk = Math.max(shk, Math.exp(-(t - w.t) * 7)); } }
+    return [c[0], c[1], z, shk]; }
   return { list: Object.keys(SHOTS), has: n => n in SHOTS,
     draw(name, info) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
       NOW = info.t; const cur = EP >= 8 && info.cur !== undefined ? info.cur : info.li;
       const fx = SHOTS[name](info.u, info.dur, info.t, cur - OFF) || {};
-      const cam = camFor(info.t, TL.lines[cur]); if (!cam || cam[2] < 1.001) return { canvas: out, fx };
-      const [cx, cy, z] = cam, sw = W / z, sh = H / z, sx = clamp(cx * W - sw / 2, 0, W - sw), sy = clamp(cy * H - sh / 2, 0, H - sh);
-      g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalCompositeOperation = 'source-over'; g2.globalAlpha = 1; g2.filter = 'none'; g2.imageSmoothingQuality = 'high'; g2.drawImage(out, sx, sy, sw, sh, 0, 0, W, H);
+      if (JUICY) fx.juice = 1;
+      const cam = camFor(info.t, TL.lines[cur]) || (JUICY ? [.5, .5, 1, 0] : null); if (!cam || (cam[2] < 1.001 && !JUICY)) return { canvas: out, fx };
+      const [cx, cy, z] = cam, sw = W / z, sh = H / z, shk = cam[3] || 0;
+      const sx = clamp(cx * W - sw / 2 + Math.sin(info.t * 83) * shk * 14 / z, 0, W - sw), sy = clamp(cy * H - sh / 2 + Math.cos(info.t * 71) * shk * 10 / z, 0, H - sh);
+      g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalCompositeOperation = 'source-over'; g2.globalAlpha = 1; g2.filter = JUICY ? 'saturate(1.22) contrast(1.07)' : 'none'; g2.imageSmoothingQuality = 'high'; g2.drawImage(out, sx, sy, sw, sh, 0, 0, W, H); g2.filter = 'none';
       if (fx.sun) fx.sun = [(fx.sun[0] * W - sx) / sw, (fx.sun[1] * H - sy) / sh];
       return { canvas: out2, fx }; } };
 }

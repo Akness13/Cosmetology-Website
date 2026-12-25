@@ -2801,7 +2801,8 @@ function captions(t) {
         const k = clamp((t - w.t + .04) / .14), s = lerp(1.18, 1, easeOut(k));
         ctx.save(); ctx.translate(x + ww / 2, y0 + ri * lh); ctx.scale(s, s); ctx.globalAlpha = clamp(k * 1.6);
         ctx.lineJoin = 'round'; ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.strokeText(words[i], -ww / 2, 0);
-        ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 18; ctx.fillStyle = '#fff'; ctx.fillText(words[i], -ww / 2, 0);
+        const hl = (cur.hl || []).some(h => words[i].toLowerCase().includes(h));   // ключевое слово — цветом
+        ctx.shadowColor = hl ? 'rgba(255,150,40,.7)' : 'rgba(0,0,0,.8)'; ctx.shadowBlur = hl ? 26 : 18; ctx.fillStyle = hl ? '#ffd24a' : '#fff'; ctx.fillText(words[i], -ww / 2, 0);
         ctx.restore();
       }
       x += ww + sp;
@@ -2856,7 +2857,7 @@ function render(t) {
   if (seg.name !== 'title' && !NO_UI) {
     // виньетка
     const vg = ctx.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, H * .75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.65)');
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, TL.juicy ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.65)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
     bigNumber(t);
     captions(t);
