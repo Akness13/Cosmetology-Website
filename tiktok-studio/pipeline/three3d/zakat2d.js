@@ -2,14 +2,16 @@
 // низкое неподвижное солнце впереди, ночь за спиной, колонна с фонарями.
 import { W, H, clamp, lerp, sst, ease, rng, canvas, mix, rgb, shade, noise2, Stage, litSprite, contact,
   Puppet, snowfall, breath, glowDot, paintRange, ridge } from './paint2d.js';
-import { drawLeva, drawMisha, drawElder, drawWalker, drawSled, lantern, drawStranger } from './zchars.js';
+import { drawLeva, drawMisha, drawElder, drawWalker, drawSled, lantern, drawStranger, drawMom } from './zchars.js';
+import { aliveKit } from './alive2d.js';
 
 export function buildZakat2D(TL) {
-  const LN = n => TL.lines[n - 1], EP = TL.number || 5;
+  const K = aliveKit(TL), OFF = K.OFF, LN = n => TL.lines[n - 1 + OFF], EP = TL.number || 5;
   const wordsT = (n, sub) => (LN(n).words || []).filter(w => w.w.toLowerCase().includes(sub)).map(w => w.t);
   const wordT = (n, sub) => { const L = LN(n); const w = (L.words || []).find(w => w.w.toLowerCase().includes(sub)); return w ? w.t : L.start; };
   const out = canvas(W, H), g = out.getContext('2d');
   const leva = Puppet(drawLeva, 600, 1400, 1.6, 1345), vera = Puppet(drawElder, 600, 1400, 1.82, 1350), misha = Puppet(drawMisha, 600, 1400, 1.2, 1345);
+  const momP = Puppet(drawMom, 600, 1400, 1.7, 1345); K.animate(leva, 1.3); K.animate(momP, 2.9);
   const walker = Puppet(drawWalker, 400, 1000, 1.75, 965), sled = Puppet(drawSled, 1200, 500, 1.08, 462), stranger = Puppet(drawStranger, 600, 1400, 1.85, 1350);
   const Z = { zen: '#0d1230', mid: '#3a2f5c', hor: '#ff9a52', sun: '#ffb466', sunCore: '#fff0c8', snowLit: '#e2aa98', snow: '#9a9ac8', snowSh: '#3a3f78', snowDeep: '#1e2250', haze: '#e88a6a', night: '#04050e' };
   const LZ = (o = {}) => Object.assign({ dir: [1, -.15], rim: '#ffb070', rimK: 1.1, rimW: 7, amb: '#3a3f78', ambK: .3, bounce: '#8a7ab0', bounceK: .2, shadow: '#14183a', shadowK: .4, litK: .1 }, o);
@@ -201,7 +203,7 @@ export function buildZakat2D(TL) {
 
   // ======================= СЕРИЯ 6: люк у третьего креста =======================
   // время ударов: серия 6, реплика 6 — Лёва стучит; реплика 9 — три ответных удара снизу
-  const KN = (() => { if (EP < 6) return { mine: [], theirs: [] };
+  const KN = (() => { if (EP !== 6) return { mine: [], theirs: [] };
     const a = wordsT(6, 'постуч'), e = wordsT(6, 'ещё'), b = wordT(6, 'пока'), L6 = LN(6);
     const mine = [a[0] + .1, ...(a[1] ? [a[1] + .1] : []), ...e.map(x => x + .05)];
     for (let x = b + .1; x < L6.end + .2; x += .26) mine.push(x);
@@ -365,7 +367,7 @@ export function buildZakat2D(TL) {
       return { sun: [.5, .9], rays: .15, bloom: .7, grade: 'dusk', dof: [.45, .12] }; };
   })();
   // 4/5/7. люк приоткрыт; голос снизу — свет дышит в такт; окрик — рывок
-  const shout7 = EP >= 7 ? wordT(7, 'крикнул') + .45 : 1e9;
+  const shout7 = EP === 7 ? wordT(7, 'крикнул') + .45 : 1e9;
   SHOTS.hatch7 = (u, d, t, li) => { const n = li + 1, st = HW();
     const voice = n === 5 && t > wordT(5, 'подхватил') ? .5 + .5 * Math.abs(Math.sin(t * 4.2) * Math.sin(t * 2.3 + 1)) : 0;
     const jt = jolt(t, [shout7], 7), dim = n === 4 ? .55 : 1;
@@ -400,7 +402,7 @@ export function buildZakat2D(TL) {
     return { X, Y, rx, ry };
   }
   // 9/12. люк распахнут
-  const OPEN9 = EP >= 7 ? wordT(9, 'распахн') : 0;
+  const OPEN9 = EP === 7 ? wordT(9, 'распахн') : 0;
   SHOTS.hatchfull = (u, d, t, li) => { const n = li + 1, st = HW(), k = ease(clamp((t - OPEN9) / .7)), jt = jolt(t, [OPEN9 + .3], 8);
     const pulse = n === 12 && t > wordT(12, 'мама') ? .85 + .15 * Math.abs(Math.sin(t * 4.4) * Math.sin(t * 2.1)) : 1;
     st.draw(g, { z: .1 + u * .05, x: Math.sin(t * 47) * jt * .012 }); st.cam = Object.assign({ zoom: 1 }, st.cam0, { z: .1 + u * .05 });
@@ -423,8 +425,90 @@ export function buildZakat2D(TL) {
     const [bx, by, bs] = st.P(-.45, 1.38, 1.6); breath(g, t, bx, by, bs, { dx: .4, per: 2.2 });
     snowfall(g, t, { n: 70, big: 9, a: .5, wind: .8, speed: .5, seed: 96, col: '255,225,205' });
     return { sun: [.52, .5], rays: .6, bloom: .85, grade: 'dusk' }; };
+  // ======================= СЕРИЯ 8: остаться наверху и увести маму =======================
+  const RISE8 = EP === 8 ? wordT(2, 'поднял') : 1e9, CLOSE8 = EP === 8 ? wordT(5, 'закрыл') : 1e9;
+  const warmUp = (X, Y, R, a) => { g.save(); g.globalCompositeOperation = 'soft-light'; glowDot(g, X, Y, R, '#ffb060', a); g.restore(); };
+  SHOTS.momrise = (u, d, t, li) => { const st = SW(), rise = ease(clamp((t - RISE8 + .2) / 2.0));
+    st.draw(g, { z: u * .04 }); st.cam = Object.assign({ zoom: 1 }, st.cam0, { z: u * .04 });
+    stranger.draw(g, st, 1.05, 0, 3.9, { arm: 'lamp', lamp: 1 }, LZ({ dir: [-1, -1], rim: '#ffd8a0', rimK: 1.2, rimW: 7, litK: .1 }), { contact: .4 });
+    const h = openHatch(st, .15, 3.3, .62, t, 1, { pulse: 1 });
+    g.save(); g.beginPath(); g.rect(0, 0, W, h.Y + h.ry * .2); g.clip();
+    momP.draw(g, st, .15, -1.7 * (1 - rise), 3.45, { pose: 'stand', mouth: rise > .9 ? 'smile' : 'line' }, LZ({ dir: [0, -1], rim: '#ffd8a0', rimK: 1.8, rimW: 10, litK: .25 }));
+    g.restore();
+    const [mx, my, ms] = st.P(.15, 1.4 - 1.7 * (1 - rise), 3.45); g.save(); g.globalCompositeOperation = 'lighter'; const r = rng(808);
+    for (let i = 0; i < 16; i++) { const ph = (t * .3 + r()) % 1; glowDot(g, mx + (r() - .5) * ms * .7 + Math.sin(t + i) * 20, my - ph * ms * 1.1, ms * (.08 + ph * .2), '#ffe6c8', .16 * (1 - ph) * rise); } g.restore();
+    leva.draw(g, st, -.55, 0, 1.6, { view: 'back', pose: 'stand' }, LZ({ dir: [0, -1], rim: '#ffc070', rimK: 1.5, rimW: 9 }), { contact: .4 });
+    snowfall(g, t, { n: 70, big: 9, a: .5, wind: .8, speed: .5, seed: 801, col: '255,225,205' });
+    return { sun: [.52, .5], rays: .65, bloom: .95, grade: 'dusk' }; };
+  const HUGW = lazy('hug8', () => plainWorld({ x: 0, y: 1.45, z: 0, F: 1400, tilt: 120 }, { sunU: .92, blurAt: d => d > 3 ? 5 : 0 }));
+  SHOTS.momhug = (u, d, t) => { const st = HUGW(), list = [], sq = 1 + .02 * Math.sin(t * 2.2);
+    list.push({ d: 1.5, fn: () => momP.draw(g, st, .2, .2, 1.5, { pose: 'stand', eyes: 'shut', mouth: 'smile' }, LZ({ rimK: 1.3, litK: .3 })) });
+    list.push({ d: 1.3, fn: () => leva.draw(g, st, -.18, .25, 1.3, { view: 'side', pose: 'stand', frost: 1, eyes: 'shut', mouth: 'line', scarf: .3 }, LZ({ rimK: 1.3, litK: .3 }), { scale: sq }) });
+    st.draw(g, { z: u * .05 }, list);
+    warmUp(W / 2, H + 100, 1100, .8); g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, W / 2, H + 200, 900, '#ff9a40', .25); g.restore();
+    const r = rng(Math.floor(t * 8)), crk = clamp(1 - Math.abs(t - wordT(3, 'захруст') - .2) * 3);
+    if (crk > 0) { g.save(); for (let i = 0; i < 24; i++) { g.fillStyle = `rgba(240,248,255,${crk})`; g.beginPath(); g.arc(380 + r() * 300, 900 + r() * 500 - crk * 60 * r(), 3 + r() * 4, 0, 7); g.fill(); } g.restore(); }
+    snowfall(g, t, { n: 70, big: 12, a: .5, wind: .7, speed: .5, seed: 802, col: '255,225,205' });
+    return { sun: [.92, .5], rays: .3, bloom: .75, grade: 'dusk' }; };
+  SHOTS.stranger8 = (u, d, t, li) => { const n = li + 1, st = SW(), cl = ease(clamp((t - CLOSE8) / 1.4)), talk = n === 4 && K.talkAt(t, wordT(4, 'сказал') + .3, LN(4).end);
+    st.draw(g, { z: u * .04 }); st.cam = Object.assign({ zoom: 1 }, st.cam0, { z: u * .04 });
+    let h;
+    if (cl < 1) { h = openHatch(st, .15, 3.3, .62, t, 1 - cl * .9, { pulse: .7 * (1 - cl) });
+      g.save(); g.beginPath(); g.rect(0, 0, W, h.Y + h.ry * .2); g.clip();
+      stranger.draw(g, st, .15, -1.75 * cl, 3.45, { arm: 'lamp', lamp: 1 }, LZ({ dir: [0, -1], rim: '#ffd8a0', rimK: 1.6, rimW: 9, litK: .2 }));
+      const [lx, ly, ls] = st.P(.45, .55 - 1.75 * cl, 3.45); lanternGlow(lx, ly, ls * .3, t, 1 - cl); g.restore(); }
+    else h = drawHatch(st, .15, 3.3, .62, t, { clear: 1 });
+    momP.draw(g, st, .75, 0, 2.2, { pose: 'stand', mouth: 'line', frost: 1 }, LZ({ dir: [0, -1], rim: '#ffc070', rimK: 1.3 + (1 - cl) * .4, rimW: 8 }), { contact: .4 });
+    leva.draw(g, st, -.55, 0, 1.6, { view: 'back', pose: 'stand' }, LZ({ dir: [0, -1], rim: '#ffc070', rimK: 1.5 * (1 - cl * .6), rimW: 9 }), { contact: .4 });
+    if (cl > 0) { g.save(); g.fillStyle = `rgba(10,12,40,${.35 * cl})`; g.fillRect(0, 0, W, H); g.restore(); }
+    snowfall(g, t, { n: 70, big: 9, a: .5, wind: .8, speed: .5, seed: 803, col: '255,225,205' });
+    return { sun: [.52, .5], rays: .6 * (1 - cl), bloom: .85 - cl * .3, grade: cl > .5 ? 'night' : 'dusk' }; };
+  // идут к закату — к камере: лица в тёплом свете, за спиной — ночь и цепочка следов
+  const WALKW = lazy('walk8', () => { const st = plainWorld({ x: 0, y: 1.5, z: 0, F: 1400, tilt: -90 }, { sunU: -.6 });
+    st.plane(6, (q, M) => { const r = rng(808); for (let i = 0; i < 140; i++) { const k = r(), dz = lerp(5, 160, Math.pow(k, 2)), s = st.cam0.F / dz; for (const sx of [-.35, .35]) { const X = M.w / 2 + (sx + Math.sin(dz * .07) * .5) * s, Y = M.horizon + 1.5 * s * M.res; q.fillStyle = 'rgba(30,34,80,.5)'; q.beginPath(); q.ellipse(X, Y, s * .06 * M.res, s * .025 * M.res, 0, 0, 7); q.fill(); } } });
+    return st; });
+  SHOTS.walk2 = (u, d, t, li) => { const n = li + 1, st = WALKW(), list = [], sing = n === 7 && t > wordT(7, 'пела') - .2;
+    const LW = LZ({ dir: [0, 1], rim: '#ffb070', rimK: 1.4, rimW: 8, litK: .35, amb: '#2a2f60' });
+    list.push({ d: 700, fn: () => { const yh = H / 2 + st.cam0.tilt + 60, ng = g.createLinearGradient(0, 0, 0, yh); ng.addColorStop(0, 'rgba(3,4,14,.95)'); ng.addColorStop(.75, 'rgba(10,12,40,.8)'); ng.addColorStop(1, 'rgba(20,20,60,.35)'); g.fillStyle = ng; g.fillRect(0, 0, W, yh); } });
+    list.push({ d: 2.75, fn: () => momP.draw(g, st, .36, Math.abs(Math.sin(t * 2.6)) * .03, 2.75, { pose: 'stand', mouth: sing && Math.sin(t * 6) > 0 ? 'o' : 'smile', frost: 1 }, LW, { contact: .4 }) });
+    list.push({ d: 2.6, fn: () => leva.draw(g, st, -.32, 0, 2.6, { view: 'front', pose: 'walk', phase: t * 5.2, frost: 1, scarf: .6, mouth: 'line' }, LW, { contact: .4 }) });
+    st.draw(g, { z: -u * .25 }, list);
+    // сцепленные руки — тёплая точка между ними
+    const [hx, hy, hs] = st.P(.02, .72, 2.65); g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, hx, hy, hs * .3, '#ffc080', .35); g.restore();
+    warmUp(W / 2, H * .9, 1200, .6);
+    snowfall(g, t, { n: 90, big: 8, a: .55, wind: -.5, speed: .6, seed: 804, col: '255,225,205' });
+    frost(t, .3);
+    return { sun: [.5, 1.2], rays: 0, bloom: .7, grade: 'dusk' }; };
+  SHOTS.momclose = (u, d, t) => { const st = HUGW(), list = [];
+    list.push({ d: 1.35, fn: () => momP.draw(g, st, -.02, .25, 1.35, { pose: 'stand', mouth: 'smile', frost: 1 }, LZ({ rimK: 1.3, litK: .2 })) });
+    st.draw(g, { z: u * .05 }, list);
+    const [fx, fy, fs] = st.P(-.02, 1.38, 1.35); breath(g, t, fx + 10, fy, fs, { dx: .5, per: 2.6 });
+    frost(t, .55 + u / d * .2);
+    snowfall(g, t, { n: 80, big: 12, a: .55, wind: .7, speed: .5, seed: 805, col: '255,225,205' });
+    return { sun: [.92, .5], rays: .2, bloom: .6, grade: 'night' }; };
+  // огни впереди: их слишком много, и они приближаются
+  const LIGHTW = lazy('lights8', () => plainWorld({ x: 0, y: 1.6, z: 0, F: 1400, tilt: -110 }, { sunU: .5, sunR: 40 }));
+  const LT0 = EP === 8 ? wordT(9, 'зажгл') : 0;
+  SHOTS.lights = (u, d, t) => { const st = LIGHTW(), list = [];
+    list.push({ d: 3.0, fn: () => leva.draw(g, st, -.5, 0, 3.0, { view: 'back', pose: 'stand' }, LZ({ dir: [0, -1], rim: '#ffd8a0', rimK: 1.6, rimW: 8 }), { contact: .4 }) });
+    list.push({ d: 3.3, fn: () => momP.draw(g, st, .4, 0, 3.3, { view: 'back' }, LZ({ dir: [0, -1], rim: '#ffd8a0', rimK: 1.6, rimW: 8 }), { contact: .4 }) });
+    st.draw(g, { z: u * .06 }, list);
+    // ночь давит сверху
+    const yh = H / 2 + st.cam0.tilt; const ng = g.createLinearGradient(0, 0, 0, yh); ng.addColorStop(0, 'rgba(2,3,10,.9)'); ng.addColorStop(1, 'rgba(2,3,10,.2)'); g.fillStyle = ng; g.fillRect(0, 0, W, yh);
+    const r = rng(806), N = 46, on = clamp((t - LT0) / 2.5), near = clamp((t - LT0 - 1.5) / 6);
+    for (let i = 0; i < N; i++) { const k = i / (N - 1), ta = r() * .8; if (on < ta * .6 + .05) continue;
+      const dd = lerp(400, 40, near * (.6 + r() * .4)) * (1 + r() * .5), x = (r() - .5) * dd * .9, y = r() * 2;
+      const [X, Y, s] = st.P(x, y + 1, dd); lanternGlow(X, Y - Math.sin(t * 3 + i) * 2, Math.max(16, s * .45), t, 1.2, i); }
+    if (on > 0) { g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, W / 2, H / 2 + st.cam0.tilt + 20, 700, '#ff9a50', .25 * on); g.restore(); }
+    snowfall(g, t, { n: 70, big: 6, a: .45, wind: .7, speed: .5, seed: 807, col: '255,225,205' });
+    return { sun: [.5, .45], rays: .4, bloom: .9, grade: 'night' }; };
+  SHOTS.cold = (u, d, t, li) => SHOTS.stranger(u, d, t, li);
+  SHOTS.recap = (u, d, t, li) => { const fx = SHOTS.hatchfull(u, d, t, 8);
+    g.save(); g.globalCompositeOperation = 'saturation'; g.fillStyle = 'hsl(0,0%,50%)'; g.globalAlpha = .75; g.fillRect(0, 0, W, H); g.restore();
+    g.save(); g.globalCompositeOperation = 'color'; g.fillStyle = '#a07850'; g.globalAlpha = .35; g.fillRect(0, 0, W, H); g.restore();
+    return Object.assign({}, fx, { grade: 'night', rays: 0 }); };
   // ======== выбор: Лёва между колонной (к закату) и местом люка ========
-  SHOTS.choicebg = EP >= 7 ? ((u, d, t) => SHOTS.hatchfull(u * .3, d, Math.max(t, OPEN9 + 3), 8)) : EP >= 6 ? ((u, d, t) => hatchOpen(u, d, t, 10)) : (() => { const get = lazy('choicebg', () => plainWorld({ x: 4, y: 1.8, z: 0, F: 1400, tilt: -120 }, { sunU: .7 }));
+  SHOTS.choicebg = EP >= 8 ? ((u, d, t) => SHOTS.lights(u * .2, d, t)) : EP >= 7 ? ((u, d, t) => SHOTS.hatchfull(u * .3, d, Math.max(t, OPEN9 + 3), 8)) : EP >= 6 ? ((u, d, t) => hatchOpen(u, d, t, 10)) : (() => { const get = lazy('choicebg', () => plainWorld({ x: 4, y: 1.8, z: 0, F: 1400, tilt: -120 }, { sunU: .7 }));
     return (u, d, t) => { const st = get(), list = []; column(st, t, list, LZ({ rimW: 3 }));
       list.push({ d: 3.2, fn: () => leva.draw(g, st, 2.6, 0, 3.2, { view: 'back', pose: 'stand' }, LZ(), { shadow: { squash: .5, skew: -1.4, k: .4, blur: 4 } }) });
       st.draw(g, { z: u * .1 }, list);
@@ -434,5 +518,6 @@ export function buildZakat2D(TL) {
 
   return { list: Object.keys(SHOTS), has: n => n in SHOTS,
     draw(name, info) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-      const fx = SHOTS[name](info.u, info.dur, info.t, EP >= 6 && info.cur !== undefined ? info.cur : info.li) || {}; return { canvas: out, fx }; } };
+      K.setNow(info.t); const cur = EP >= 6 && info.cur !== undefined ? info.cur : info.li;
+      const fx = SHOTS[name](info.u, info.dur, info.t, cur - OFF) || {}; return K.ALIVE || K.JUICY ? K.finish(out, fx, info.t, cur) : { canvas: out, fx }; } };
 }

@@ -143,9 +143,9 @@ function drawLevaTorso(g, view, p, kneel) {
       g.fillStyle = 'rgba(230,90,80,.35)'; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(hx + sx * 100, hy + 80, 34, 22, 0, 0, 7); g.fill(); } }
     const e = p.eyes || 'dot';
     for (const ex of [hx - 62, hx + 62]) {
-      if (e === 'wide') { blob(g, ex, hy + 20, 32, 32, '#fff', 7); g.beginPath(); g.arc(ex, hy + 22, 9, 0, 7); g.fillStyle = INK; g.fill(); }
+      if (e === 'wide') { blob(g, ex, hy + 20, 32, 32, '#fff', 7); g.beginPath(); g.arc(ex, hy + 22, p.shine ? 12 : 9, 0, 7); g.fillStyle = INK; g.fill(); if (p.shine) { g.beginPath(); g.arc(ex + 4, hy + 17, 4, 0, 7); g.fillStyle = '#fff'; g.fill(); } }
       else if (e === 'shut') { g.beginPath(); g.moveTo(ex - 22, hy + 24); g.quadraticCurveTo(ex, hy + 12, ex + 22, hy + 24); outline(g, 8); }
-      else { g.beginPath(); g.arc(ex, hy + 24, 14, 0, 7); g.fillStyle = INK; g.fill(); }
+      else { g.beginPath(); g.arc(ex, hy + 24, p.shine ? 16 : 14, 0, 7); g.fillStyle = INK; g.fill(); if (p.shine) { g.beginPath(); g.arc(ex + 5, hy + 18, 5, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(ex - 5, hy + 30, 2.2, 0, 7); g.fill(); } }
     }
     const by = e === 'wide' ? hy - 34 : hy - 22;
     const bc = p.frost ? '#e8f2ff' : INK; stick(g, [[hx - 98, by + 16], [hx - 36, by]], p.frost ? 14 : 9, bc); stick(g, [[hx + 98, by + 16], [hx + 36, by]], p.frost ? 14 : 9, bc);
@@ -304,6 +304,14 @@ export function drawSled(g, p = {}) {
 // p: pose stand|point|give, mouth line|o|smile, eyes dot|tear, rim
 export function drawMom(g, p = {}) {
   const pose = p.pose || 'stand', CO = '#5f7a5a', HAIR = '#4a2e20';
+  if (p.view === 'back') {   // спиной: пальто, пучок, красный шарф
+    limb(g, [[262, 1060], [256, 1335]], 26, '#3a3540'); limb(g, [[338, 1060], [344, 1335]], 26, '#3a3540'); blob(g, 246, 1345, 36, 16, '#2a2220', 8); blob(g, 354, 1345, 36, 16, '#2a2220', 8);
+    g.beginPath(); g.moveTo(205, 470); g.bezierCurveTo(260, 450, 340, 450, 395, 470); g.bezierCurveTo(450, 720, 450, 880, 430, 1070); g.lineTo(170, 1070); g.bezierCurveTo(150, 880, 150, 700, 205, 470); g.closePath(); g.fillStyle = CO; g.fill(); outline(g, 11);
+    stick(g, [[300, 480], [300, 1060]], 6, '#3e5240'); limb(g, [[210, 500], [190, 700], [200, 860]], 24, CO); limb(g, [[390, 500], [410, 700], [400, 860]], 24, CO);
+    blob(g, 300, 472, 110, 40, '#d2452c', 9); blob(g, 300, 290, 150, 168, HAIR, 12); blob(g, 300, 140, 70, 60, HAIR, 9);
+    g.strokeStyle = '#2a1a10'; g.lineWidth = 12; g.beginPath(); g.moveTo(155, 250); g.lineTo(445, 250); g.stroke();   // ремешок очков
+    if (p.frost) { g.fillStyle = 'rgba(240,248,255,.9)'; for (let i = 0; i < 22; i++) { g.beginPath(); g.arc(160 + i * 13, 170 + Math.abs(Math.sin(i * 1.7)) * 50, 4 + (i % 4) * 2, 0, 7); g.fill(); } }
+    applyRim(g, p.rim); return; }
   if (pose === 'give') {   // присела на одно колено, протягивает компас вправо
     limb(g, [[255, 1180], [235, 1335]], 28, '#3a3540'); blob(g, 230, 1345, 34, 16, '#3a3540', 8);
     limb(g, [[345, 1180], [440, 1150], [450, 1330]], 28, '#3a3540'); blob(g, 465, 1340, 40, 18, '#2a2220', 8);
@@ -328,13 +336,14 @@ export function drawMom(g, p = {}) {
   blob(g, hx, hy, 150, 168, '#f2dcc4', 12);
   g.beginPath(); g.moveTo(hx - 152, hy + 20); g.bezierCurveTo(hx - 160, hy - 160, hx + 160, hy - 160, hx + 152, hy + 20); g.bezierCurveTo(hx + 110, hy - 70, hx - 30, hy - 110, hx - 152, hy + 20); g.fillStyle = HAIR; g.fill(); outline(g, 9);
   goggles(g, hx, hy - 10, 150, false);    // мамины очки — потом их носит Лёва
-  for (const ex of [hx - 55, hx + 55]) { g.beginPath(); g.arc(ex, hy + 28, 13, 0, 7); g.fillStyle = INK; g.fill(); stick(g, [[ex - 20, hy + 8], [ex + 22, hy + 4]], 7); }
+  for (const ex of [hx - 55, hx + 55]) { if (p.eyes === 'shut') { g.beginPath(); g.moveTo(ex - 20, hy + 30); g.quadraticCurveTo(ex, hy + 20, ex + 20, hy + 30); outline(g, 7); } else { g.beginPath(); g.arc(ex, hy + 28, p.shine ? 15 : 13, 0, 7); g.fillStyle = INK; g.fill(); if (p.shine) { g.beginPath(); g.arc(ex + 5, hy + 22, 5, 0, 7); g.fillStyle = '#fff'; g.fill(); } } stick(g, [[ex - 20, hy + 8], [ex + 22, hy + 4]], 7); }
   if (p.eyes === 'tear') { g.beginPath(); g.moveTo(hx + 80, hy + 60); g.quadraticCurveTo(hx + 94, hy + 90, hx + 82, hy + 100); g.quadraticCurveTo(hx + 68, hy + 90, hx + 80, hy + 60); g.fillStyle = 'rgba(190,225,255,.95)'; g.fill(); outline(g, 4); }
   const m = p.mouth || 'smile';
   if (m === 'o') blob(g, hx, hy + 112, 15, 20, INK, 4);
   else if (m === 'smile') { g.beginPath(); g.moveTo(hx - 30, hy + 100); g.quadraticCurveTo(hx, hy + 124, hx + 30, hy + 100); outline(g, 8); }
   else stick(g, [[hx - 24, hy + 110], [hx + 24, hy + 110]], 8);
   g.fillStyle = 'rgba(220,100,90,.25)'; for (const sx of [-1, 1]) { g.beginPath(); g.ellipse(hx + sx * 95, hy + 78, 24, 15, 0, 0, 7); g.fill(); }
+  if (p.frost) { g.fillStyle = 'rgba(240,248,255,.9)'; for (let i = 0; i < 22; i++) { g.beginPath(); g.arc(hx - 140 + i * 13, hy - 120 + Math.abs(Math.sin(i * 1.7)) * 40, 4 + (i % 4) * 2, 0, 7); g.fill(); } }
   applyRim(g, p.rim);
 }
 

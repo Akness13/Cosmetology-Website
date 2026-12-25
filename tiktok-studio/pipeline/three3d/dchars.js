@@ -52,7 +52,7 @@ function face(g, hx, hy, r, p) {
   const e = p.eyes || 'dot', ey = hy + r * .1, lx = p.eyes === 'look' ? r * .08 : 0;
   for (const sx of [-1, 1]) {
     const ex = hx + sx * r * .4;
-    if (e === 'wide') { blob(g, ex, ey, r * .17, r * .19, '#fff', 6); g.beginPath(); g.arc(ex, ey + 2, r * .06, 0, 7); g.fillStyle = INK; g.fill(); }
+    if (e === 'wide') { blob(g, ex, ey, r * .17, r * .19, '#fff', 6); g.beginPath(); g.arc(ex, ey + 2, r * (p.shine ? .08 : .06), 0, 7); g.fillStyle = INK; g.fill(); if (p.shine) { g.beginPath(); g.arc(ex + r * .03, ey - r * .02, r * .025, 0, 7); g.fillStyle = '#fff'; g.fill(); } }
     else if (e === 'shut') { g.beginPath(); g.moveTo(ex - r * .13, ey + 4); g.quadraticCurveTo(ex, ey - 8, ex + r * .13, ey + 4); outline(g, 8); }
     else { g.beginPath(); g.arc(ex + lx * r * .01 * 0 + lx, ey + 2, r * .075, 0, 7); g.fillStyle = INK; g.fill(); g.beginPath(); g.arc(ex + lx - 4, ey - 3, r * .025, 0, 7); g.fillStyle = '#fff'; g.fill(); }
   }
