@@ -2,7 +2,7 @@
 // Каждый кадр — многоплановая сцена (paint2d.Stage): запечённые живописные планы + живые персонажи и частицы.
 import { W, H, clamp, lerp, sst, ease, rng, canvas, mix, rgb, shade, noise2, Stage, litSprite, contact,
   paintSky, paintRange, paintForest, paintMeadow, fernClump, cycad, horsetail, frond, palm, glowDot } from './paint2d.js';
-import { drawTema } from './dchars.js';
+import { drawTema, drawOldTema } from './dchars.js';
 import { drawTrike } from './dtrike.js';
 import { aliveKit } from './alive2d.js';
 
@@ -71,6 +71,8 @@ export function buildDino2D(TL) {
   // ---------- персонажи ----------
   const temaC = canvas(600, 1400), temaG = temaC.getContext('2d'); let temaKey = '';
   function temaSprite(p) { p = K.liveP(p, p.old ? 2.9 : 1.3); const k = JSON.stringify(p); if (k !== temaKey) { temaKey = k; temaG.setTransform(1, 0, 0, 1, 0, 0); temaG.clearRect(0, 0, 600, 1400); drawTema(temaG, p); } return temaC; }
+  const oldC = canvas(600, 1400), oldG = oldC.getContext('2d'); let oldKey = '';
+  function oldSprite(p) { p = K.liveP(p, 2.9); const k = JSON.stringify(p); if (k !== oldKey) { oldKey = k; oldG.setTransform(1, 0, 0, 1, 0, 0); oldG.clearRect(0, 0, 600, 1400); drawOldTema(oldG, p); } return oldC; }
   const FOOT = 1337;   // строка подошв в холсте Тёмы (600×1400 ≙ 0.72×1.68 м)
   function tema(st, x, y, d, p, L, opt = {}) {   // x — центр, y — уровень подошв (м)
     const [X, Y, s] = st.P(x, y, d), k = s * 1.68 / 1400, c = temaSprite(p);
@@ -639,7 +641,7 @@ export function buildDino2D(TL) {
   function fireLight(x, y, R, t, k = 1, e = 0) { const fl = 1 + .06 * Math.sin(t * 13) + .04 * Math.sin(t * 31);
     g.save(); g.globalCompositeOperation = 'multiply'; const lg = g.createRadialGradient(x, y, R * .1, x, y, R * fl); lg.addColorStop(0, 'rgb(255,226,180)'); lg.addColorStop(.45, 'rgb(190,120,70)'); lg.addColorStop(1, `rgb(${Math.round(18 / k + e * 110)},${Math.round(12 / k + e * 80)},${Math.round(16 / k + e * 70)})`); g.fillStyle = lg; g.fillRect(0, 0, W, H); g.restore();
     g.save(); g.globalCompositeOperation = 'soft-light'; glowDot(g, x, y, R * .8, '#ff9a40', .6); g.restore(); }
-  const temaScreen = (X, Y, px, p, L) => { const k = px / 1400 * (1400 / 1.68 / 1400) * 1.68, c = temaSprite(p), kk = px / 1400; litSprite(g, X - 300 * kk, Y - FOOT * kk, 600 * kk, 1400 * kk, q => q.drawImage(c, X - 300 * kk, Y - FOOT * kk, 600 * kk, 1400 * kk), K.lit(L)); return kk; };
+  const temaScreen = (X, Y, px, p, L) => { const k = px / 1400 * (1400 / 1.68 / 1400) * 1.68, c = p.old ? oldSprite(p) : temaSprite(p), kk = px / 1400; litSprite(g, X - 300 * kk, Y - FOOT * kk, 600 * kk, 1400 * kk, q => q.drawImage(c, X - 300 * kk, Y - FOOT * kk, 600 * kk, 1400 * kk), K.lit(L)); return kk; };
   const LC = (o = {}) => Object.assign({ dir: [0, -1], rim: '#ffb060', rimK: 1.1, rimW: 7, amb: '#3a2a30', ambK: .3, bounce: '#5a3020', bounceK: .3, shadow: '#140c10', shadowK: .4, litK: .2 }, o);
   // 2–4. внутри: Тёма с горящей веткой; пещера «выдыхает» — пламя ложится набок
   SHOTS.inside = (u, d, t, li) => { const n = li + 1, ex = EP >= 4 ? wordT(3, 'выдохнул') : 1e9;
@@ -758,7 +760,7 @@ export function buildDino2D(TL) {
   SHOTS.fire = (u, d, t, li) => { const n = li + 1, talkOld = n === 2 && K.talkAt(t, wordT(2, 'мне') - .1, LN(2).end), talkMe = (n === 1 && K.talkAt(t, wordT(1, 'кто') - .1, LN(1).end)) || (n === 4 && K.talkAt(t, LN(4).start, wordT(4, 'спросил') - .1));
     const app = n === 1 ? ease(clamp((t - LN(1).start - .3) / 2.2)) : 1;
     caveInterior(t, 1.05 + u * .008, W * .5);
-    temaScreen(W * .74, H * .93, 1150, { view: 'front', pose: 'sit', old: 1, eyes: 'dot', mouth: talkOld ? 'o' : 'line' }, LC({ dir: [-1, -.4], rim: '#ffb060', rimK: 1.4 }));
+    const seated = n >= 2 && !(n === 2 && t < wordT(2, 'сел') + .2); temaScreen(W * .74, seated ? H * .95 : H * .99, 1700, { pose: seated ? 'sit' : 'stand', old: 1, eyes: 'dot', mouth: talkOld ? 'o' : 'line' }, LC({ dir: [-1, -.4], rim: '#ffb060', rimK: 1.4 }));
     temaScreen(lerp(W * .1, W * .27, app), H * .97 + (1 - app) * 40, lerp(1250, 1350, app), { view: 'front', pose: app < 1 ? 'walk' : 'stand', phase: t * 5, eyes: n === 3 ? 'wide' : 'dot', mouth: talkMe ? 'o' : 'line', torch: 'branch' }, LC({ dir: [1, -.4], rim: '#ffc070', rimK: 1.4 }));
     campfire(t, FIRE_X, FIRE_Y, 120);
     // ветка летит в огонь, искры
@@ -773,7 +775,7 @@ export function buildDino2D(TL) {
     const talk = cold ? K.talkAt(t, wordT(-1, 'не') - .1, TL.lines[0].end) : n === 5 ? K.talkAt(t, LN(5).start, LN(5).end) : n === 8 ? K.talkAt(t, wordT(8, 'отдай') - .1, LN(8).end) : false;
     caveInterior(t, 1.25, W * .3);
     const look = n === 8 && t < wordT(8, 'потом') ? 'look' : 'dot';
-    temaScreen(W * .5, H * 1.24, 2300, { view: 'front', pose: 'stand', old: 1, eyes: look, mouth: talk ? 'o' : 'line' }, LC({ dir: [0, 1], rim: '#ffb060', rimK: 1.5, litK: .3 }));
+    temaScreen(W * .5, H * 1.5, 2900, { pose: 'stand', old: 1, eyes: look, mouth: talk ? 'o' : 'line' }, LC({ dir: [0, 1], rim: '#ffb060', rimK: 1.5, litK: .3 }));
     fireLight(W * .45, H * .82, 1500 + Math.sin(t * 7) * 30, t, 1, .18);
     g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, W * .5, H * 1.05, 700, '#ff8a30', .3 + .05 * Math.sin(t * 13)); g.restore();
     if (n === 8 && t > wordT(8, 'телефон') && t < wordT(8, 'потом')) { g.save(); g.globalCompositeOperation = 'lighter'; glowDot(g, W * .2, H * .9, 500, '#8ab8ff', .3); g.restore(); }

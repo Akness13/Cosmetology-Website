@@ -296,3 +296,84 @@ export function drawEdmonto(g, p = {}) {
   g.fillStyle = col; g.fill(body); if (ink) { g.lineWidth = 12; g.strokeStyle = INK; g.stroke(body); }
   g.beginPath(); g.arc(1230, 200, 9, 0, 7); g.fillStyle = INK; g.fill();
 }
+
+// ---------------------------------------------------------------- ТЁМА ВЗРОСЛЫЙ (35): двадцать лет в меловом периоде
+// Взрослые пропорции (голова ~1/7 роста), длинные спутанные волосы с сединой, густая борода, загар и морщины,
+// те же круглые очки — треснутые и перемотанные изолентой; выгоревшее рваное худи без рукавов, заплаты из кожи,
+// верёвочный пояс с костяным ножом, джинсы обрезаны и разлохмачены, ноги обмотаны кожей.
+// p: pose stand|sit, eyes dot|look|shut|wide, mouth line|o|smile, shine, rim
+export function drawOldTema(g, p = {}) {
+  const sit = p.pose === 'sit', SK = '#c8946a', SK_D = '#a8744e', HD = '#7ea49a', HD_D = '#5e8076', DEN = '#6f84a0', DEN_D = '#55697f', HR = '#3a2618', GR = 'rgba(210,205,195,.75)', HIDE = '#8a643e';
+  const rag = (x0, x1, y, amp, n) => { g.lineTo(x1, y); for (let i = n; i >= 0; i--) g.lineTo(x0 + (x1 - x0) * i / n, y + (i % 2 ? amp : 0) + Math.sin(i * 2.7) * amp * .4); };
+  const dy = sit ? 330 : 0;
+  // ---- ноги
+  if (sit) {   // сидит по-турецки
+    for (const s of [-1, 1]) { limb(g, [[300 + s * 70, 1180], [300 + s * 230, 1260], [300 - s * 40, 1310]], 52, DEN);
+      g.beginPath(); g.ellipse(300 - s * 50, 1312, 62, 30, 0, 0, 7); g.fillStyle = HIDE; g.fill(); outline(g, 8); stick(g, [[300 - s * 90, 1300], [300 - s * 10, 1322]], 4, '#3a2410'); }
+  } else {
+    for (const s of [-1, 1]) { const x = 300 + s * 62;
+      g.beginPath(); g.moveTo(x - 46, 860); g.lineTo(x + 46, 860); g.lineTo(x + 40, 1130); rag(x - 42, x + 40, 1130, 22, 6); g.closePath(); g.fillStyle = DEN; g.fill(); outline(g, 10);   // обрезанные джинсы
+      g.beginPath(); g.moveTo(x - 30, 1140); g.lineTo(x + 30, 1140); g.lineTo(x + 28, 1300); g.lineTo(x - 28, 1300); g.closePath(); g.fillStyle = SK_D; g.fill(); outline(g, 8);   // голень
+      for (let k = 0; k < 4; k++) stick(g, [[x - 32, 1180 + k * 34], [x + 32, 1196 + k * 34]], 10, HIDE);   // обмотки
+      g.beginPath(); g.ellipse(x + s * 10, 1318, 52, 26, 0, 0, 7); g.fillStyle = HIDE; g.fill(); outline(g, 8); stick(g, [[x - 30, 1306], [x + 40, 1326]], 4, '#3a2410'); }
+    stick(g, [[260, 1000], [270, 1080]], 4, 'rgba(255,255,255,.35)'); stick(g, [[350, 940], [345, 1020]], 4, 'rgba(255,255,255,.35)');   // потёртости
+  }
+  g.save(); g.translate(0, dy);
+  // ---- корпус: выгоревшее худи, рваный низ, дыры и кожаные заплаты
+  g.beginPath(); g.moveTo(150, 400); g.bezierCurveTo(220, 370, 380, 370, 450, 400); g.lineTo(470, 600); g.lineTo(455, 870); rag(145, 455, 870, 26, 10); g.lineTo(130, 600); g.closePath();
+  g.fillStyle = HD; g.fill(); outline(g, 11);
+  g.save(); g.clip(); g.fillStyle = 'rgba(255,240,210,.16)'; g.beginPath(); g.ellipse(250, 470, 120, 70, -.3, 0, 7); g.fill(); g.beginPath(); g.ellipse(420, 520, 60, 110, .2, 0, 7); g.fill(); g.fillStyle = 'rgba(90,60,30,.22)'; g.beginPath(); g.ellipse(360, 760, 90, 60, .3, 0, 7); g.fill(); g.restore();   // выгоревшие полосы, грязь
+  g.beginPath(); g.moveTo(200, 700); g.lineTo(400, 700); g.lineTo(415, 800); g.lineTo(190, 800); g.closePath(); g.fillStyle = HD_D; g.fill(); outline(g, 7);   // карман
+  blob(g, 230, 560, 30, 22, '#2a1a12', 5); blob(g, 395, 640, 18, 26, '#2a1a12', 5);   // дыры
+  g.beginPath(); g.roundRect(330, 470, 90, 80, 10); g.fillStyle = HIDE; g.fill(); outline(g, 6); g.setLineDash([9, 7]); g.strokeStyle = '#2a1608'; g.lineWidth = 4; g.strokeRect(338, 478, 74, 64); g.setLineDash([]);   // заплата
+  g.beginPath(); g.roundRect(170, 610, 70, 60, 8); g.fillStyle = '#6a4a2a'; g.fill(); outline(g, 6);
+  stick(g, [[150, 860], [455, 860]], 16, '#8a7448'); stick(g, [[150, 860], [455, 860]], 4, '#5a4a28');   // верёвочный пояс
+  g.save(); g.translate(400, 880); g.rotate(.5); g.beginPath(); g.moveTo(0, 0); g.lineTo(14, 120); g.lineTo(-6, 120); g.closePath(); g.fillStyle = '#e8dcc0'; g.fill(); outline(g, 5); g.fillStyle = HIDE; g.fillRect(-10, -36, 24, 40); g.restore();   // костяной нож
+  stick(g, [[190, 400], [215, 700]], 16, '#a8703e'); stick(g, [[410, 400], [390, 560]], 16, '#a8703e'); stick(g, [[390, 560], [380, 610]], 10, 'rgba(168,112,62,.6)');   // лямки старого рюкзака, одна оборвана
+  // ---- руки: рукава оторваны у локтя, жилистые предплечья
+  for (const s of [-1, 1]) { const sx = 300 + s * 160;
+    g.beginPath(); g.moveTo(sx - 36, 410); g.lineTo(sx + 36, 410); g.lineTo(sx + s * 20 + 32, 620); rag(sx + s * 20 - 38, sx + s * 20 + 32, 620, 18, 4); g.closePath(); g.fillStyle = HD; g.fill(); outline(g, 9);
+    const hx = sit ? 300 + s * 120 : sx + s * 28, hy = sit ? 880 : 860;
+    limb(g, [[sx + s * 20, 630], [hx, hy]], 40, SK); stick(g, [[sx + s * 16, 680], [hx - s * 4, hy - 80]], 4, SK_D);
+    blob(g, hx, hy + 20, 36, 34, SK, 8); }
+  // ---- голова: загар, морщины, шрам, треснутые очки, длинные волосы, борода
+  const hx = 300, hy = 225, r = 118;
+  g.fillStyle = HR; g.beginPath(); g.moveTo(hx - r * 1.05, hy - r * .4); g.quadraticCurveTo(hx - r * 1.45, hy + r * 1.4, hx - r * 1.2, hy + r * 1.75); g.lineTo(hx + r * 1.2, hy + r * 1.75); g.quadraticCurveTo(hx + r * 1.45, hy + r * 1.4, hx + r * 1.05, hy - r * .4); g.closePath(); g.fill(); outline(g, 9);   // волосы за спиной до плеч
+  g.strokeStyle = GR; g.lineWidth = 5; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(hx + s * r * (.95 + i * .1), hy); g.quadraticCurveTo(hx + s * r * (1.25 + i * .05), hy + r * .9, hx + s * r * (1.1 + i * .05), hy + r * 1.6); g.stroke(); }
+  blob(g, hx, hy, r * .86, r * 1.06, SK, 11);
+  blob(g, hx - r * .86, hy + r * .12, r * .12, r * .2, SK, 7); blob(g, hx + r * .86, hy + r * .12, r * .12, r * .2, SK, 7);
+  g.fillStyle = 'rgba(120,70,40,.25)'; g.beginPath(); g.ellipse(hx - r * .5, hy + r * .35, r * .18, r * .3, .2, 0, 7); g.fill(); g.beginPath(); g.ellipse(hx + r * .5, hy + r * .35, r * .18, r * .3, -.2, 0, 7); g.fill();   // впалые щёки
+  // чёлка: спутанные пряди
+  g.fillStyle = HR; for (let i = 0; i < 9; i++) { const a = Math.PI * (1.05 + i / 8 * .9); g.beginPath(); g.ellipse(hx + Math.cos(a) * r * .8, hy - r * .55 + Math.sin(a) * r * .5, r * .3, r * .22, a, 0, 7); g.fill(); outline(g, 6); }
+  g.beginPath(); g.ellipse(hx, hy - r * .78, r * .86, r * .42, 0, Math.PI, 0); g.fill();
+  for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(hx - r * .5 + i * r * .32, hy - r * .6); g.quadraticCurveTo(hx - r * .45 + i * r * .32, hy - r * .2, hx - r * .55 + i * r * .34, hy - r * .1); g.lineWidth = 16; g.strokeStyle = HR; g.stroke(); }
+  g.strokeStyle = GR; g.lineWidth = 4; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(hx - r * .6 + i * r * .4, hy - r * .9); g.quadraticCurveTo(hx - r * .5 + i * r * .4, hy - r * .5, hx - r * .6 + i * r * .42, hy - r * .3); g.stroke(); }
+  // морщины на лбу и у глаз
+  g.strokeStyle = 'rgba(90,50,30,.5)'; g.lineWidth = 4; for (let i = 0; i < 2; i++) { g.beginPath(); g.moveTo(hx - r * .3, hy - r * (.28 - i * .1)); g.quadraticCurveTo(hx, hy - r * (.34 - i * .1), hx + r * .3, hy - r * (.28 - i * .1)); g.stroke(); }
+  const e = p.eyes || 'dot', ey = hy + r * .08, lx = e === 'look' ? -r * .09 : 0;
+  for (const s of [-1, 1]) { const ex = hx + s * r * .38;
+    if (e === 'shut') { g.beginPath(); g.moveTo(ex - r * .13, ey + 2); g.quadraticCurveTo(ex, ey + 10, ex + r * .13, ey + 2); outline(g, 7); }
+    else { const rr = e === 'wide' ? r * .085 : r * .07; g.beginPath(); g.arc(ex + lx, ey, rr, 0, 7); g.fillStyle = INK; g.fill(); if (p.shine) { g.beginPath(); g.arc(ex + lx + rr * .4, ey - rr * .45, rr * .38, 0, 7); g.fillStyle = '#fff'; g.fill(); } }
+    for (let k = 0; k < 3; k++) stick(g, [[ex + s * r * .3, ey - r * .02 + k * r * .07], [ex + s * r * .44, ey - r * .08 + k * r * .1]], 3, 'rgba(90,50,30,.55)');   // гусиные лапки
+  }
+  const by = hy - r * (e === 'wide' ? .3 : .2); stick(g, [[hx - r * .58, by + 8], [hx - r * .18, by]], 11, HR); stick(g, [[hx + r * .58, by + 8], [hx + r * .18, by]], 11, HR);
+  stick(g, [[hx + r * .26, hy - r * .46], [hx + r * .52, hy - r * .12]], 7, '#9a4a3a');   // шрам через бровь
+  // очки: те же круглые, левое стекло треснуло, перемычка перемотана изолентой
+  g.lineWidth = 8; g.strokeStyle = INK; for (const s of [-1, 1]) { g.beginPath(); g.arc(hx + s * r * .38, hy + r * .08, r * .25, 0, 7); g.fillStyle = 'rgba(200,230,255,.2)'; g.fill(); g.stroke(); }
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3; g.beginPath(); g.moveTo(hx - r * .55, hy - r * .1); g.lineTo(hx - r * .38, hy + r * .1); g.lineTo(hx - r * .25, hy + r * .02); g.moveTo(hx - r * .38, hy + r * .1); g.lineTo(hx - r * .45, hy + r * .3); g.stroke();
+  g.beginPath(); g.roundRect(hx - r * .17, hy + r * .0, r * .34, r * .16, 4); g.fillStyle = '#d8d4c8'; g.fill(); outline(g, 5); stick(g, [[hx - r * .1, hy + r * .02], [hx - r * .08, hy + r * .14]], 2, '#8a8678'); stick(g, [[hx + r * .06, hy + r * .02], [hx + r * .08, hy + r * .14]], 2, '#8a8678');
+  // нос
+  g.beginPath(); g.moveTo(hx + r * .02, hy + r * .18); g.quadraticCurveTo(hx + r * .12, hy + r * .42, hx - r * .04, hy + r * .46); g.strokeStyle = SK_D; g.lineWidth = 6; g.stroke();
+  // борода: густая, спутанная, до груди, с сединой
+  g.beginPath(); g.moveTo(hx - r * .88, hy + r * .2); g.quadraticCurveTo(hx - r * 1.05, hy + r * 1.3, hx - r * .55, hy + r * 1.85); g.lineTo(hx - r * .3, hy + r * 1.7); g.lineTo(hx - r * .1, hy + r * 2.05); g.lineTo(hx + r * .12, hy + r * 1.75); g.lineTo(hx + r * .35, hy + r * 2.0); g.lineTo(hx + r * .55, hy + r * 1.75);
+  g.quadraticCurveTo(hx + r * 1.05, hy + r * 1.3, hx + r * .88, hy + r * .2); g.quadraticCurveTo(hx + r * .6, hy + r * .55, hx + r * .25, hy + r * .52); g.quadraticCurveTo(hx, hy + r * .46, hx - r * .25, hy + r * .52); g.quadraticCurveTo(hx - r * .6, hy + r * .55, hx - r * .88, hy + r * .2); g.closePath();
+  g.fillStyle = '#4a3020'; g.fill(); outline(g, 9);
+  g.strokeStyle = 'rgba(20,10,4,.45)'; g.lineWidth = 4; for (let i = 0; i < 12; i++) { const x = hx - r * .75 + i * r * .136; g.beginPath(); g.moveTo(x, hy + r * .75); g.quadraticCurveTo(x + 8, hy + r * 1.2, x - 4, hy + r * (1.55 + Math.sin(i) * .2)); g.stroke(); }
+  g.strokeStyle = GR; g.lineWidth = 5; for (let i = 0; i < 5; i++) { const x = hx - r * .4 + i * r * .2; g.beginPath(); g.moveTo(x, hy + r * .9); g.quadraticCurveTo(x + 6, hy + r * 1.3, x, hy + r * 1.7); g.stroke(); }
+  // усы и рот
+  g.beginPath(); g.moveTo(hx - r * .38, hy + r * .66); g.quadraticCurveTo(hx, hy + r * .5, hx + r * .38, hy + r * .66); g.quadraticCurveTo(hx, hy + r * .6, hx - r * .38, hy + r * .66); g.fillStyle = '#3a2418'; g.fill(); outline(g, 5);
+  const m = p.mouth || 'line', my = hy + r * .76;
+  if (m === 'o') blob(g, hx, my + 4, r * .1, r * .12, '#1a0a06', 4); else if (m === 'smile') { g.beginPath(); g.moveTo(hx - r * .16, my - 2); g.quadraticCurveTo(hx, my + 10, hx + r * .16, my - 2); outline(g, 6); } else stick(g, [[hx - r * .13, my], [hx + r * .13, my]], 6, '#1a0a06');
+  g.restore();
+  applyRim(g, p.rim);
+}
